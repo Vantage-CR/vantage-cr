@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { GitPort, Result } from '@vantage-cr/protocol';
@@ -133,6 +133,48 @@ describe('acquireLocalDiff', () => {
 		if (result.ok) {
 			expect(result.value).toEqual([
 				{ path: 'fresh.ts', ranges: [{ start: 1, end: 3 }] },
+			]);
+		}
+	});
+
+	it('returns an unquoted path for a non-ASCII filename (core.quotepath pinned off)', async () => {
+		const dir = initRepo();
+		writeAndCommit(dir, { 'seed.ts': lines('s1') }, 'base');
+		execFileSync('git', ['checkout', '-q', '-b', 'feature'], { cwd: dir });
+		// Cyrillic: identical under NFC/NFD, so no macOS normalization ambiguity.
+		writeAndCommit(dir, { 'файл.ts': lines('a', 'b') }, 'add non-ascii file');
+
+		const result = await acquireLocalDiff(nodeGitPort(), {
+			cwd: dir,
+			range: 'main...feature',
+		});
+		expect(result.ok).toBe(true);
+		if (result.ok) {
+			expect(result.value).toEqual([
+				{ path: 'файл.ts', ranges: [{ start: 1, end: 2 }] },
+			]);
+		}
+	});
+
+	it('keeps a real leading b/ path segment when the repo sets diff.noprefix', async () => {
+		// diff.noprefix drops the b/ prefix, so a file genuinely under a dir
+		// named b/ emits `+++ b/f.ts` — indistinguishable from a prefixed path.
+		// The forced --dst-prefix restores the prefix so the strip is unambiguous.
+		const dir = initRepo();
+		execFileSync('git', ['config', 'diff.noprefix', 'true'], { cwd: dir });
+		mkdirSync(join(dir, 'b'));
+		writeAndCommit(dir, { 'b/f.ts': lines('one') }, 'base');
+		execFileSync('git', ['checkout', '-q', '-b', 'feature'], { cwd: dir });
+		writeAndCommit(dir, { 'b/f.ts': lines('one', 'two') }, 'append');
+
+		const result = await acquireLocalDiff(nodeGitPort(), {
+			cwd: dir,
+			range: 'main...feature',
+		});
+		expect(result.ok).toBe(true);
+		if (result.ok) {
+			expect(result.value).toEqual([
+				{ path: 'b/f.ts', ranges: [{ start: 2, end: 2 }] },
 			]);
 		}
 	});

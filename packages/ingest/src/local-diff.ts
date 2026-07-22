@@ -3,9 +3,11 @@ import { err, ok } from '@vantage-cr/protocol';
 import { parseUnifiedDiff } from './unified-diff';
 
 /**
- * A diff to acquire from a local checkout. `range` is any revision range git
- * accepts — `main...feature` (changes on feature since the merge base, the
- * PR-review shape), `base..head`, or a single commit.
+ * A diff to acquire from a local checkout. `range` is a revision range git
+ * diff accepts — `main...feature` (changes on feature since the merge base,
+ * the PR-review shape) or `base..head`. A bare commit is not a range: `git
+ * diff <commit>` compares the working tree to that commit, so pass `<commit>^..<commit>`
+ * to review a single commit's own changes.
  */
 export type DiffRangeInput = {
 	/** Absolute path to the git working tree. */
@@ -35,12 +37,20 @@ export async function acquireLocalDiff(
 		throw new Error('range is required');
 	}
 
+	// Pin everything that affects pathname rendering so parseNewPath's `b/`
+	// strip is sound regardless of host git config: core.quotepath=false emits
+	// raw UTF-8 (not octal-escaped) paths, and explicit prefixes override
+	// diff.mnemonicPrefix / diff.noprefix.
 	const diff = await git.run(input.cwd, [
+		'-c',
+		'core.quotepath=false',
 		'diff',
 		'--no-color',
 		'--no-ext-diff',
 		'-U0',
 		'-M',
+		'--src-prefix=a/',
+		'--dst-prefix=b/',
 		input.range,
 		'--',
 	]);

@@ -22,6 +22,9 @@ type ParseState = {
  * entries separately. Ranges are tightest when the diff is produced with
  * `-U0` (see acquireLocalDiff), but the new-line tracking here is correct for
  * any amount of context.
+ *
+ * Assumes standard `a/`/`b/` prefixes and unquoted (`core.quotepath=false`)
+ * pathnames — the invocation in acquireLocalDiff pins both.
  */
 export function parseUnifiedDiff(diff: string): ChangedRegion[] {
 	const linesByPath = new Map<string, number[]>();

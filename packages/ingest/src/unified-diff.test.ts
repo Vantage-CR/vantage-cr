@@ -125,6 +125,21 @@ describe('parseUnifiedDiff', () => {
 		expect(parseUnifiedDiff(diff)).toEqual([]);
 	});
 
+	it('handles hunk headers with omitted line counts (@@ -a +c @@)', () => {
+		const diff = [
+			'diff --git a/app.ts b/app.ts',
+			'--- a/app.ts',
+			'+++ b/app.ts',
+			'@@ -3 +4 @@',
+			'-old',
+			'+new',
+			'',
+		].join('\n');
+		expect(parseUnifiedDiff(diff)).toEqual([
+			{ path: 'app.ts', ranges: [{ start: 4, end: 4 }] },
+		]);
+	});
+
 	it('does not mistake content that looks like a header for a header', () => {
 		const diff = [
 			'diff --git a/doc.md b/doc.md',
