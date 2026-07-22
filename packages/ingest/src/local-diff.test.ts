@@ -1,71 +1,17 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import type { GitPort, Result } from '@vantage-cr/protocol';
-import { err, ok } from '@vantage-cr/protocol';
 import { afterEach, describe, expect, it } from 'vitest';
+import {
+	cleanupFixtures,
+	initRepo,
+	lines,
+	nodeGitPort,
+	writeAndCommit,
+} from './git-fixture';
 import { acquireLocalDiff } from './local-diff';
 
-/**
- * A real git-backed GitPort for the fixture tests — validates the "matches git
- * diff exactly" acceptance against actual repositories, not canned text. It is
- * test-scoped; the shipped host adapters live with the desktop/server issues.
- */
-function nodeGitPort(): GitPort {
-	return {
-		run(cwd: string, args: readonly string[]): Promise<Result<string>> {
-			try {
-				const stdout = execFileSync('git', [...args], {
-					cwd,
-					encoding: 'utf8',
-				});
-				return Promise.resolve(ok(stdout));
-			} catch (error) {
-				const message = error instanceof Error ? error.message : String(error);
-				return Promise.resolve(err(new Error(message)));
-			}
-		},
-	};
-}
-
-const createdDirs: string[] = [];
-
-function initRepo(): string {
-	const dir = mkdtempSync(join(tmpdir(), 'vcr-ingest-'));
-	createdDirs.push(dir);
-	const git = (args: readonly string[]): void => {
-		execFileSync('git', [...args], { cwd: dir, encoding: 'utf8' });
-	};
-	git(['init', '-q', '-b', 'main']);
-	git(['config', 'user.email', 'test@example.com']);
-	git(['config', 'user.name', 'Vantage Test']);
-	git(['config', 'commit.gpgsign', 'false']);
-	return dir;
-}
-
-function writeAndCommit(
-	dir: string,
-	files: Record<string, string>,
-	message: string,
-): void {
-	for (const [path, content] of Object.entries(files)) {
-		writeFileSync(join(dir, path), content);
-	}
-	execFileSync('git', ['add', '-A'], { cwd: dir });
-	execFileSync('git', ['commit', '-q', '-m', message], { cwd: dir });
-}
-
-function lines(...values: readonly string[]): string {
-	return `${values.join('\n')}\n`;
-}
-
-afterEach(() => {
-	while (createdDirs.length > 0) {
-		const dir = createdDirs.pop();
-		if (dir !== undefined) rmSync(dir, { recursive: true, force: true });
-	}
-});
+afterEach(cleanupFixtures);
 
 describe('acquireLocalDiff', () => {
 	it('reports the new side of a modification plus appended lines across a range', async () => {

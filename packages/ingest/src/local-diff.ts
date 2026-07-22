@@ -1,5 +1,6 @@
 import type { ChangedRegion, GitPort, Result } from '@vantage-cr/protocol';
 import { err, ok } from '@vantage-cr/protocol';
+import type { IngestError } from './errors';
 import { parseUnifiedDiff } from './unified-diff';
 
 /**
@@ -13,11 +14,6 @@ export type DiffRangeInput = {
 	/** Absolute path to the git working tree. */
 	cwd: string;
 	range: string;
-};
-
-export type IngestError = {
-	code: 'git-failed';
-	message: string;
 };
 
 /**
