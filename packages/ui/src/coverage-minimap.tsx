@@ -19,8 +19,7 @@ export function CoverageMinimap({ store }: CoverageMinimapProps): ReactElement {
 	const totalLines = summaries.reduce((sum, s) => sum + s.totalLines, 0);
 
 	return (
-		<div
-			role="group"
+		<nav
 			aria-label="Coverage minimap"
 			data-testid="coverage-minimap"
 			style={MINIMAP_STYLE}
@@ -39,7 +38,7 @@ export function CoverageMinimap({ store }: CoverageMinimapProps): ReactElement {
 					}}
 				/>
 			))}
-		</div>
+		</nav>
 	);
 }
 
