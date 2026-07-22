@@ -35,7 +35,8 @@ const regionArb: fc.Arbitrary<ChangedRegion> = fc.record({
 				length: fc.integer({ min: 0, max: 9 }),
 			})
 			.map(({ start, length }) => ({ start, end: start + length })),
-		{ minLength: 1, maxLength: 4 },
+		// minLength 0 so empty-ranges regions are exercised (finding #1 regression).
+		{ minLength: 0, maxLength: 4 },
 	),
 });
 const regionsArb = fc.array(regionArb, { minLength: 1, maxLength: 6 });
@@ -104,6 +105,29 @@ describe('buildPlan', () => {
 		expect(checkCoverageInvariant([], plan).isComplete).toBe(true);
 	});
 
+	it('produces no item for a region with empty ranges (no degenerate part)', () => {
+		const regions: ChangedRegion[] = [{ path: 'x.ts', ranges: [] }];
+		expect(
+			buildPlan({ changedRegions: regions, rationale: 'r' }).items,
+		).toEqual([]);
+		expect(
+			buildPlan({
+				changedRegions: regions,
+				rationale: 'r',
+				grouping: 'by-function',
+			}).items,
+		).toEqual([]);
+	});
+
+	it('throws on an empty region path — a caller contract violation', () => {
+		expect(() =>
+			buildPlan({
+				changedRegions: [{ path: '', ranges: [{ start: 1, end: 1 }] }],
+				rationale: 'r',
+			}),
+		).toThrow();
+	});
+
 	it('is deterministic: identical input yields identical output', () => {
 		const regions: ChangedRegion[] = [
 			{ path: 'b.ts', ranges: [{ start: 2, end: 2 }] },
@@ -152,13 +176,21 @@ describe('buildPlan', () => {
 						covered.length === expected.size &&
 						covered.every((key) => expected.has(key));
 
-					// (3) unique ids and a schema-valid plan.
+					// (3) unique ids, no degenerate empty items, and a schema-valid plan.
 					const uniqueIds =
 						new Set(plan.items.map((i) => i.id)).size === plan.items.length;
+					const noEmptyItems = plan.items.every((item) =>
+						item.regions.some((region) => region.ranges.length > 0),
+					);
 					const schemaOk = planFileSchema.safeParse(plan).success;
 
 					return (
-						zeroUnmapped && noDuplicates && exactCover && uniqueIds && schemaOk
+						zeroUnmapped &&
+						noDuplicates &&
+						exactCover &&
+						uniqueIds &&
+						noEmptyItems &&
+						schemaOk
 					);
 				},
 			),

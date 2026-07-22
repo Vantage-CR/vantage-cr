@@ -34,6 +34,11 @@ export type PlanBuildInput = {
 };
 
 export function buildPlan(input: PlanBuildInput): PlanFile {
+	for (const region of input.changedRegions) {
+		if (region.path === '')
+			throw new Error('changed region path must be non-empty');
+	}
+
 	const grouping = input.grouping ?? 'by-file';
 	const sequencing = input.sequencing ?? 'dependency-order';
 	const linesByPath = changedLinesByPath(input.changedRegions);
@@ -46,14 +51,18 @@ export function buildPlan(input: PlanBuildInput): PlanFile {
 			grouping === 'by-file'
 				? [lines]
 				: splitAtBoundaries(lines, input.chunkBoundaries?.get(path));
-		clusters.forEach((clusterLines, ordinal) => {
-			items.push({
-				id: `${path}#${ordinal}`,
-				title: titleFor(path, clusterLines, grouping),
-				regions: [{ path, ranges: compactRanges(clusterLines) }],
-				state: 'pending',
+		// Skip empty clusters so an empty-ranges region never yields a
+		// zero-line plan item — keeps by-file consistent with the chunk split.
+		clusters
+			.filter((clusterLines) => clusterLines.length > 0)
+			.forEach((clusterLines, ordinal) => {
+				items.push({
+					id: `${path}#${ordinal}`,
+					title: titleFor(path, clusterLines, grouping),
+					regions: [{ path, ranges: compactRanges(clusterLines) }],
+					state: 'pending',
+				});
 			});
-		});
 	}
 
 	return {
