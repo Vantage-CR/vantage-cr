@@ -90,6 +90,12 @@ function nameOf(node: Node): string | undefined {
 	return firstDeclarator(node)?.childForFieldName('name')?.text;
 }
 
+/**
+ * The first `variable_declarator` of a declaration. A multi-declarator statement
+ * (`const a = .., b = ..`) or a destructuring bind surfaces only its first/pattern
+ * name — an accepted approximation: chunk boundaries key off the statement start,
+ * not the individual names, so coverage is unaffected.
+ */
 function firstDeclarator(node: Node): Node | undefined {
 	for (const child of node.namedChildren) {
 		if (child?.type === 'variable_declarator') return child;

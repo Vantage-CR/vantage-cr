@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { chunkBoundaryMap } from './chunk-map';
 import type { CodeIntel } from './code-intel';
+import type { GrammarLoader } from './grammar-loader';
+import { nodeGrammarLoader } from './node-grammar-loader';
 import { createTreeSitterCodeIntel } from './tree-sitter-code-intel';
 
 const TS_SOURCE = [
@@ -146,6 +148,33 @@ describe('tree-sitter CodeIntel — symbolsInRange', () => {
 			})
 		).map((s) => s.name);
 		expect(names).toEqual(['alpha']);
+	});
+});
+
+describe('injectable grammar loading', () => {
+	it('uses a custom GrammarLoader and retries after a transient failure', async () => {
+		const delegate = nodeGrammarLoader();
+		let attempts = 0;
+		const loader: GrammarLoader = async (language) => {
+			attempts += 1;
+			if (attempts === 1) throw new Error('transient load failure');
+			return delegate(language);
+		};
+		const custom = await createTreeSitterCodeIntel({ grammarLoader: loader });
+
+		// First call surfaces the loader failure...
+		await expect(
+			custom.chunkBoundaries({ source: JS_SOURCE, language: 'javascript' }),
+		).rejects.toThrow('transient load failure');
+
+		// ...and the failed grammar is not cached, so the next call retries and works.
+		expect(
+			await custom.chunkBoundaries({
+				source: JS_SOURCE,
+				language: 'javascript',
+			}),
+		).toEqual([1, 4, 5]);
+		expect(attempts).toBe(2);
 	});
 });
 

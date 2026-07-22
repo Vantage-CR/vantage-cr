@@ -28,24 +28,35 @@ export async function createTreeSitterCodeIntel(
 	const grammarLoader =
 		options?.grammarLoader ??
 		(await import('./node-grammar-loader')).nodeGrammarLoader();
-	const languages = new Map<SupportedLanguage, Language>();
+	// Cache the in-flight promise, not the resolved Language, so concurrent calls
+	// for one language share a single load; evict on failure so a transient error
+	// doesn't poison the cache permanently.
+	const languages = new Map<SupportedLanguage, Promise<Language>>();
 
-	async function languageFor(language: SupportedLanguage): Promise<Language> {
+	function languageFor(language: SupportedLanguage): Promise<Language> {
 		const cached = languages.get(language);
 		if (cached !== undefined) return cached;
-		const loaded = await Language.load(await grammarLoader(language));
-		languages.set(language, loaded);
-		return loaded;
+		const loading = (async () =>
+			Language.load(await grammarLoader(language)))();
+		languages.set(language, loading);
+		loading.catch(() => languages.delete(language));
+		return loading;
 	}
 
 	async function symbolsOf(request: ChunkRequest): Promise<CodeSymbol[]> {
+		// Resolve the grammar before allocating the parser, so a load failure can
+		// never orphan a wasm-backed Parser.
+		const language = await languageFor(request.language);
 		const parser = new Parser();
-		parser.setLanguage(await languageFor(request.language));
-		const tree = parser.parse(request.source);
 		try {
-			return tree === null ? [] : extractSymbols(tree.rootNode);
+			parser.setLanguage(language);
+			const tree = parser.parse(request.source);
+			try {
+				return tree === null ? [] : extractSymbols(tree.rootNode);
+			} finally {
+				tree?.delete();
+			}
 		} finally {
-			tree?.delete();
 			parser.delete();
 		}
 	}
@@ -61,6 +72,13 @@ export async function createTreeSitterCodeIntel(
 }
 
 function ensureRuntime(): Promise<void> {
-	if (runtimeReady === undefined) runtimeReady = Parser.init();
+	if (runtimeReady === undefined) {
+		// Evict a rejected init so a transient wasm-load failure can be retried
+		// rather than poisoning every future factory call.
+		runtimeReady = Parser.init().catch((error: unknown) => {
+			runtimeReady = undefined;
+			throw error;
+		});
+	}
 	return runtimeReady;
 }
