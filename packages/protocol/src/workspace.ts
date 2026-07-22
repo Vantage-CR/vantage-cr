@@ -75,19 +75,29 @@ export const sequencingStrategySchema = z.enum([
 	'bottom-up',
 ]);
 
-export const planFileSchema = z.object({
-	version: z.literal(1),
-	strategy: z.object({
-		grouping: groupingStrategySchema,
-		sequencing: sequencingStrategySchema,
-		/** Free-text preference layer — shapes walk order, never coverage. */
-		instructions: z.string().optional(),
-	}),
-	/** Rationale distilled from the setup chat before it closed. */
-	rationale: z.string(),
-	/** Walk order = array order. */
-	items: z.array(planItemSchema),
-});
+export const planFileSchema = z
+	.object({
+		version: z.literal(1),
+		strategy: z.object({
+			grouping: groupingStrategySchema,
+			sequencing: sequencingStrategySchema,
+			/** Free-text preference layer — shapes walk order, never coverage. */
+			instructions: z.string().optional(),
+		}),
+		/** Rationale distilled from the setup chat before it closed. */
+		rationale: z.string(),
+		/** Walk order = array order. */
+		items: z.array(planItemSchema),
+	})
+	// Item ids are the identity events and coverage lookups key on; duplicates
+	// would silently collapse one item into another.
+	.refine(
+		(plan) =>
+			new Set(plan.items.map((item) => item.id)).size === plan.items.length,
+		{
+			message: 'plan item ids must be unique',
+		},
+	);
 
 /** Line-level file-audit ledger states (concept §8, layer 1). */
 export const lineCoverageStateSchema = z.enum([

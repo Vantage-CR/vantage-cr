@@ -55,6 +55,19 @@ function carriedForward(itemId: string): CrEvent {
 		contentHash: 'abc123',
 	};
 }
+function reviewStarted(itemId: string): CrEvent {
+	seq += 1;
+	return { seq, deviceId: 'd1', type: 'review-started', itemId };
+}
+function planMutated(): CrEvent {
+	seq += 1;
+	return {
+		seq,
+		deviceId: 'd1',
+		type: 'plan-mutated',
+		description: 'merged i1+i2',
+	};
+}
 
 /** Flattens a CoverageFile to a `path:line -> state` map for easy assertions. */
 function ledgerMap(
@@ -120,6 +133,18 @@ describe('deriveFileAudit', () => {
 		const plan = planWith([item({ id: 'i1', regions: changed })]);
 		const map = ledgerMap(changed, plan, [carriedForward('i1')]);
 		expect([...map.values()]).toEqual(['reviewed', 'reviewed', 'reviewed']);
+	});
+
+	it('review-started advances to seen; plan-mutated has no effect', () => {
+		const plan = planWith([item({ id: 'i1', regions: changed })]);
+		expect([
+			...ledgerMap(changed, plan, [reviewStarted('i1')]).values(),
+		]).toEqual(['seen', 'seen', 'seen']);
+		expect([...ledgerMap(changed, plan, [planMutated()]).values()]).toEqual([
+			'untouched',
+			'untouched',
+			'untouched',
+		]);
 	});
 
 	it('leaves an excluded item’s lines untouched (two-layer separation)', () => {
@@ -199,18 +224,31 @@ describe('deriveFileAudit', () => {
 		]);
 		const eventArb = fc.constantFrom<CrEvent>(
 			viewed('i1'),
+			reviewStarted('i1'),
 			decided('i1'),
 			viewed('i2'),
 			decided('i2', 'rejected'),
 			viewed('i3'),
 			excluded('i3'),
+			carriedForward('i2'),
+			planMutated(),
 		);
 		fc.assert(
-			fc.property(fc.array(eventArb, { maxLength: 12 }), (events) => {
-				const forward = deriveFileAudit(regions, plan, events);
-				const shuffled = deriveFileAudit(regions, plan, [...events].reverse());
-				return JSON.stringify(forward) === JSON.stringify(shuffled);
-			}),
+			fc.property(
+				fc.array(eventArb, { maxLength: 14 }),
+				// A per-event sort key drives an arbitrary permutation (not just a
+				// reversal), so this establishes general order-independence.
+				fc.array(fc.integer(), { maxLength: 14 }),
+				(events, keys) => {
+					const permuted = events
+						.map((event, index) => ({ event, key: keys[index] ?? index }))
+						.sort((a, b) => a.key - b.key)
+						.map((entry) => entry.event);
+					const canonical = deriveFileAudit(regions, plan, events);
+					const reordered = deriveFileAudit(regions, plan, permuted);
+					return JSON.stringify(canonical) === JSON.stringify(reordered);
+				},
+			),
 		);
 	});
 });

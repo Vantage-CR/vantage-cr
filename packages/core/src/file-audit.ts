@@ -19,6 +19,9 @@ import type {
  * Pure and deterministic: the ledger is a function of (changed regions, plan,
  * events) alone. State only ever advances (untouched < seen < reviewed), and
  * advance is a commutative max, so the result is independent of event order.
+ *
+ * Assumes unique plan item ids (enforced by `planFileSchema`) — the event
+ * lookup keys on them.
  */
 
 const RANK: Record<LineCoverageState, number> = {
