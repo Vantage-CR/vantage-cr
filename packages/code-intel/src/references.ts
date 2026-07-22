@@ -12,10 +12,12 @@ export type SymbolReference = {
 
 /**
  * Extracts every identifier *use* from a parsed tree: call targets (including
- * `obj.method()` property calls), `new` constructors, named import specifiers,
- * and bare references. Declaration name sites — including import aliases and
- * default-import bindings, which bind local names — are skipped, so a definition
- * is never reported as its own usage. Name-based and approximate by design.
+ * `obj.method()` property calls), `new` constructors and JSX component tags
+ * (both `construct`), named import specifiers, object-literal shorthand, and
+ * bare references. Binding sites — declaration names, parameters, import
+ * aliases, default/namespace-import and catch bindings — are skipped, so a
+ * definition is never reported as its own usage. Name-based and approximate by
+ * design; residual noise (e.g. loop-variable bindings) is accepted.
  */
 export function extractReferences(root: Node): SymbolReference[] {
 	const references: SymbolReference[] = [];
@@ -36,9 +38,28 @@ const IDENTIFIER_TYPES = [
 	'identifier',
 	'property_identifier',
 	'type_identifier',
+	// `{ helper }` in an object literal — a use of `helper`. Its destructuring
+	// counterpart (`shorthand_property_identifier_pattern`) binds and is not
+	// visited.
+	'shorthand_property_identifier',
 ];
 
-/** The reference kind of an identifier leaf, or `undefined` for definition sites. */
+/**
+ * Parent node types whose identifiers never count as usages: local bindings
+ * (`import def`, `import * as ns`), JSX attribute names (props, not symbols),
+ * and closing tags (the element is already counted at its opening tag).
+ */
+const SKIPPED_PARENT_TYPES = new Set([
+	'import_clause',
+	'namespace_import',
+	'jsx_attribute',
+	'jsx_closing_element',
+]);
+
+/** Parent fields that bind a local name rather than use one. */
+const BINDING_FIELDS = ['name', 'pattern', 'parameter'];
+
+/** The reference kind of an identifier leaf, or `undefined` for binding sites. */
 function classifyReference(leaf: Node): ReferenceKind | undefined {
 	const parent = leaf.parent;
 	if (parent === null) return undefined;
@@ -47,8 +68,7 @@ function classifyReference(leaf: Node): ReferenceKind | undefined {
 		// local name and is a definition site.
 		return isField(leaf, parent, 'name') ? 'import' : undefined;
 	}
-	// A default import (`import def from ...`) binds a local name only.
-	if (parent.type === 'import_clause') return undefined;
+	if (SKIPPED_PARENT_TYPES.has(parent.type)) return undefined;
 	if (parent.type === 'call_expression' && isField(leaf, parent, 'function')) {
 		return 'call';
 	}
@@ -59,9 +79,17 @@ function classifyReference(leaf: Node): ReferenceKind | undefined {
 	) {
 		return 'construct';
 	}
-	// The `name` field of any declaration/declarator/signature is a definition
-	// site, not a usage (member_expression uses `property`, never `name`).
-	if (isField(leaf, parent, 'name')) return undefined;
+	// Rendering `<Widget/>` instantiates the component — a construct-like use.
+	if (isJsxComponentTag(leaf, parent)) return 'construct';
+	if (leaf.type === 'shorthand_property_identifier') return 'reference';
+	// A `key:` in an object literal names a property; in a destructuring
+	// pattern it selects one — neither is a use of a symbol with that name.
+	if (isPairKey(leaf, parent)) return undefined;
+	// `name` (declarations), `pattern` (parameters), and `parameter`
+	// (paren-less arrows, catch clauses) fields all bind rather than use.
+	if (BINDING_FIELDS.some((field) => isField(leaf, parent, field))) {
+		return undefined;
+	}
 	return 'reference';
 }
 
@@ -72,6 +100,23 @@ function isMethodCallProperty(leaf: Node, parent: Node): boolean {
 		isField(leaf, parent, 'property') &&
 		parent.parent?.type === 'call_expression' &&
 		isField(parent, parent.parent, 'function')
+	);
+}
+
+/** True for the `key` of `{ key: value }` in a literal or a pattern. */
+function isPairKey(leaf: Node, parent: Node): boolean {
+	return (
+		(parent.type === 'pair' || parent.type === 'pair_pattern') &&
+		isField(leaf, parent, 'key')
+	);
+}
+
+/** True for the tag name of `<Widget …>` or `<Widget/>`. */
+function isJsxComponentTag(leaf: Node, parent: Node): boolean {
+	return (
+		(parent.type === 'jsx_opening_element' ||
+			parent.type === 'jsx_self_closing_element') &&
+		isField(leaf, parent, 'name')
 	);
 }
 

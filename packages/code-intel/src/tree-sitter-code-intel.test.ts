@@ -295,6 +295,121 @@ describe('tree-sitter CodeIntel — indexRepo', () => {
 			'src/ui.ts',
 		]);
 	});
+
+	it('finds JSX component render sites as construct usages (tsx)', async () => {
+		const index = await codeIntel.indexRepo([
+			{
+				path: 'src/widget.tsx',
+				source: [
+					`export function Widget(): JSX.Element {`, // 1
+					`\treturn <div/>;`, //                        2
+					`}`, //                                      3
+				].join('\n'),
+			},
+			{
+				path: 'src/app.tsx',
+				source: [
+					`import { Widget } from './widget';`, //     1
+					`export function App(): JSX.Element {`, //   2
+					`\treturn <Widget size={2}><Widget/></Widget>;`, // 3
+					`}`, //                                      4
+				].join('\n'),
+			},
+		]);
+		// Opening + self-closing tags count once each; the closing tag and the
+		// `size` attribute name do not.
+		expect(index.findUsages('Widget')).toEqual([
+			{
+				path: 'src/app.tsx',
+				line: 1,
+				kind: 'import',
+				enclosingSymbol: undefined,
+			},
+			{
+				path: 'src/app.tsx',
+				line: 3,
+				kind: 'construct',
+				enclosingSymbol: 'App',
+			},
+			{
+				path: 'src/app.tsx',
+				line: 3,
+				kind: 'construct',
+				enclosingSymbol: 'App',
+			},
+		]);
+		expect(index.findUsages('size')).toEqual([]);
+		expect(index.callGraph()).toEqual([
+			{
+				callerPath: 'src/app.tsx',
+				callerName: 'App',
+				calleePath: 'src/widget.tsx',
+				calleeName: 'Widget',
+			},
+		]);
+	});
+
+	it('does not report parameter, namespace-import, or catch bindings as usages', async () => {
+		const index = await codeIntel.indexRepo([
+			{
+				path: 'src/defs.ts',
+				source: `export function run(): void {}\nexport function helper(): void {}\n`,
+			},
+			{
+				path: 'src/bindings.ts',
+				source: [
+					`import * as run from './defs';`, //          1  namespace binding, not a usage
+					`export function proc(helper?: number): number {`, // 2  param binding, not a usage
+					`\ttry {`, //                                 3
+					`\t\treturn helper ?? 0;`, //                 4  genuine reference
+					`\t} catch (run) {`, //                       5  catch binding, not a usage
+					`\t\treturn 1;`, //                           6
+					`\t}`, //                                     7
+					`}`, //                                      8
+				].join('\n'),
+			},
+		]);
+		expect(index.findUsages('run')).toEqual([]);
+		expect(index.findUsages('helper')).toEqual([
+			{
+				path: 'src/bindings.ts',
+				line: 4,
+				kind: 'reference',
+				enclosingSymbol: 'proc',
+			},
+		]);
+	});
+
+	it('counts object-literal shorthand as a usage but not destructuring', async () => {
+		const index = await codeIntel.indexRepo([
+			{
+				path: 'src/defs.ts',
+				source: `export function helper(): void {}\n`,
+			},
+			{
+				path: 'src/uses.ts',
+				source: [
+					`import { helper } from './defs';`, //        1
+					`export const api = { helper };`, //          2  shorthand — a usage
+					`const { helper: local } = api;`, //          3  destructuring — binds, not a usage
+				].join('\n'),
+			},
+		]);
+		expect(index.findUsages('helper')).toEqual([
+			{
+				path: 'src/uses.ts',
+				line: 1,
+				kind: 'import',
+				enclosingSymbol: undefined,
+			},
+			{
+				path: 'src/uses.ts',
+				line: 2,
+				kind: 'reference',
+				enclosingSymbol: 'api',
+			},
+		]);
+	});
 });
 
 describe('chunkBoundaryMap', () => {
