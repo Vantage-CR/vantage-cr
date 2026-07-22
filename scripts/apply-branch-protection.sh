@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Applies (or re-applies) a branch-protection ruleset to the default branch.
+# Idempotent: an existing ruleset of the same name is updated in place, else a
+# new one is created. Run from anywhere inside the checkout:
+#   bash scripts/apply-branch-protection.sh
+#
+# Uses repository *rulesets* rather than classic branch protection: rulesets are
+# available on private repositories on the free plan, classic protection is not.
+#
+# The rule (see docs/decisions/0011-branch-protection.md):
+#   - a pull request is required before merging (0 required approvals — the gate
+#     is CI plus the independent agent review, not human sign-off);
+#   - the `ci` status check must pass;
+#   - no force-pushes, no branch deletion, linear history;
+#   - no bypass actors, so direct pushes to the branch are rejected for everyone.
+#
+# Needs `gh` authenticated with repo admin scope.
+set -euo pipefail
+
+RULESET_NAME="protect-main"
+CI_CONTEXT="ci"
+
+SLUG="$(gh repo view --json nameWithOwner --jq '.nameWithOwner')"
+if [ -z "$SLUG" ]; then
+	echo "apply-branch-protection: could not resolve owner/repo from gh; is the remote set and gh authed?" >&2
+	exit 1
+fi
+
+BODY="$(cat <<JSON
+{
+  "name": "$RULESET_NAME",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": {
+    "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] }
+  },
+  "rules": [
+    { "type": "pull_request", "parameters": {
+      "required_approving_review_count": 0,
+      "dismiss_stale_reviews_on_push": false,
+      "require_code_owner_review": false,
+      "require_last_push_approval": false,
+      "required_review_thread_resolution": false
+    } },
+    { "type": "required_status_checks", "parameters": {
+      "strict_required_status_checks_policy": false,
+      "required_status_checks": [ { "context": "$CI_CONTEXT" } ]
+    } },
+    { "type": "non_fast_forward" },
+    { "type": "deletion" },
+    { "type": "required_linear_history" }
+  ],
+  "bypass_actors": []
+}
+JSON
+)"
+
+EXISTING_ID="$(gh api "repos/$SLUG/rulesets" --jq ".[] | select(.name==\"$RULESET_NAME\") | .id" 2>/dev/null || true)"
+
+if [ -n "$EXISTING_ID" ]; then
+	echo "apply-branch-protection: updating ruleset '$RULESET_NAME' (#$EXISTING_ID) on $SLUG"
+	gh api --method PUT "repos/$SLUG/rulesets/$EXISTING_ID" --input - <<<"$BODY" >/dev/null
+else
+	echo "apply-branch-protection: creating ruleset '$RULESET_NAME' on $SLUG"
+	gh api --method POST "repos/$SLUG/rulesets" --input - <<<"$BODY" >/dev/null
+fi
+
+echo "apply-branch-protection: done. Active ruleset:"
+gh api "repos/$SLUG/rulesets" \
+	--jq ".[] | select(.name==\"$RULESET_NAME\") | {name, enforcement, target}"

@@ -50,3 +50,4 @@ undecided, not blocking).
 | Host-agnostic TS core; Tauri + Hono hosted pipelines | plan | locked | [0010](decisions/0010-architecture-host-agnostic-core.md) | 0 |
 | tree-sitter now, LSP later, one `CodeIntel` interface | plan | locked | [0010](decisions/0010-architecture-host-agnostic-core.md) | 1 |
 | Issue-first work tracking (threadwick port) | plan | locked | — (see [AGENTS.md](../AGENTS.md)) | 0 |
+| Branch protection on main (PR + CI required, no direct push) | infra | locked | [0011](decisions/0011-branch-protection.md) | 0 |
