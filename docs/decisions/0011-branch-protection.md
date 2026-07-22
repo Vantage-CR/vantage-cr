@@ -15,7 +15,9 @@ Protect `main` with a rule codified as an idempotent script
 - A pull request is required before merging; **0 required approvals**. The project is
   individual-first, so the merge gate is CI plus the independent code-reviewer pass, not human
   sign-off. A required human approval would deadlock a solo maintainer.
-- The `ci` status check must pass (the job id in `.github/workflows/ci.yml`).
+- The `ci` and `license/cla` status checks must pass — `license/cla` is the CLA gate (issue #1),
+  which only blocks a non-signer's PR if it is a *required* check. It posts only once CLA is
+  enabled, so the script is run after CLA setup (public-flip checklist).
 - `enforce_admins: true` — direct pushes to `main` are rejected for everyone, honouring the
   lifecycle's "never commit directly to main" literally. Admins still merge PRs that meet the
   requirements; they just cannot bypass them.

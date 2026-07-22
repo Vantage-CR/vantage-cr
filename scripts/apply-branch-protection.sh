@@ -18,13 +18,21 @@
 set -euo pipefail
 
 RULESET_NAME="protect-main"
-CI_CONTEXT="ci"
+# Required status checks. `license/cla` is posted by the CLA workflow (issue #1)
+# and must be a required check for a non-signer's PR to actually be blocked; it
+# only posts once CLA_SIGNATURES_TOKEN is set, so run this after CLA setup (see
+# the public-flip checklist).
+REQUIRED_CHECKS=("ci" "license/cla")
 
 SLUG="$(gh repo view --json nameWithOwner --jq '.nameWithOwner')"
 if [ -z "$SLUG" ]; then
 	echo "apply-branch-protection: could not resolve owner/repo from gh; is the remote set and gh authed?" >&2
 	exit 1
 fi
+
+# Build the required_status_checks array from REQUIRED_CHECKS.
+CHECKS_JSON="$(printf '{ "context": "%s" },' "${REQUIRED_CHECKS[@]}")"
+CHECKS_JSON="${CHECKS_JSON%,}"
 
 BODY="$(cat <<JSON
 {
@@ -44,7 +52,7 @@ BODY="$(cat <<JSON
     } },
     { "type": "required_status_checks", "parameters": {
       "strict_required_status_checks_policy": false,
-      "required_status_checks": [ { "context": "$CI_CONTEXT" } ]
+      "required_status_checks": [ $CHECKS_JSON ]
     } },
     { "type": "non_fast_forward" },
     { "type": "deletion" },
