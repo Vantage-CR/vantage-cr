@@ -9,10 +9,29 @@ export {
 } from './coverage-decorations';
 export type { CoverageMinimapProps } from './coverage-minimap';
 export { CoverageMinimap } from './coverage-minimap';
+export type { CommandHandlers } from './execute-review-command';
+export { executeReviewCommand } from './execute-review-command';
 export type { FocusedChunk } from './focused-chunk';
 export { selectFocusedChunk } from './focused-chunk';
+export type {
+	Continuation,
+	KeyBinding,
+	KeymapEngine,
+	PressResult,
+} from './keymap-engine';
+export { createKeymapEngine } from './keymap-engine';
 export type { PlanSidebarProps } from './plan-sidebar';
 export { PlanSidebar, STATE_COLORS } from './plan-sidebar';
+export type { ReviewCommand, ReviewContext } from './review-bindings';
+export {
+	REVIEW_BINDINGS,
+	REVIEW_COMMANDS,
+	selectReviewContext,
+} from './review-bindings';
+export type { KeymapState, UseKeymapInput } from './use-keymap';
+export { normalizeKey, useKeymap } from './use-keymap';
+export type { WhichKeyProps } from './which-key';
+export { WhichKey } from './which-key';
 export type { WorkspaceLayoutProps } from './workspace-layout';
 export { StatusBar, WorkspaceLayout } from './workspace-layout';
 export type {
