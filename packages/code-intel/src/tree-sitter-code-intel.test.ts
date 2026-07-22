@@ -178,6 +178,125 @@ describe('injectable grammar loading', () => {
 	});
 });
 
+describe('tree-sitter CodeIntel — indexRepo', () => {
+	// A three-file fixture repo: util defines, core consumes util, ui consumes both.
+	const FixtureRepo = [
+		{
+			path: 'src/util.ts',
+			source: [
+				`export function helper(x: number): number {`, // 1
+				`\treturn x * 2;`, //                              2
+				`}`, //                                           3
+				`export class Widget {`, //                       4
+				`\trender(): void {}`, //                         5
+				`}`, //                                           6
+			].join('\n'),
+		},
+		{
+			path: 'src/core.ts',
+			source: [
+				`import { helper, Widget } from './util';`, //    1
+				`export function run(n: number): number {`, //    2
+				`\tconst w = new Widget();`, //                   3
+				`\tw.render();`, //                               4
+				`\tif (n === 0) return 0;`, //                    5
+				`\treturn helper(n) + run(n - 1);`, //            6  call + recursion
+				`}`, //                                           7
+			].join('\n'),
+		},
+		{
+			path: 'src/ui.ts',
+			source: [
+				`import { run } from './core';`, //               1
+				`import { helper } from './util';`, //            2
+				`export function show(items: number[]): number[] {`, // 3
+				`\tconst doubled = items.map(helper);`, //        4  callback reference
+				`\treturn [run(doubled.length)];`, //             5  call
+				`}`, //                                           6
+			].join('\n'),
+		},
+		{ path: 'README.md', source: '# not indexed' },
+	];
+
+	it('findUsages lists every call site of a changed function (acceptance)', async () => {
+		const index = await codeIntel.indexRepo(FixtureRepo);
+		expect(index.findUsages('helper')).toEqual([
+			{
+				path: 'src/core.ts',
+				line: 1,
+				kind: 'import',
+				enclosingSymbol: undefined,
+			},
+			{ path: 'src/core.ts', line: 6, kind: 'call', enclosingSymbol: 'run' },
+			{
+				path: 'src/ui.ts',
+				line: 2,
+				kind: 'import',
+				enclosingSymbol: undefined,
+			},
+			{
+				path: 'src/ui.ts',
+				line: 4,
+				kind: 'reference',
+				enclosingSymbol: 'show',
+			},
+		]);
+	});
+
+	it('resolves a definition and separates it from its usages', async () => {
+		const index = await codeIntel.indexRepo(FixtureRepo);
+		const definitions = index.resolveDefinition('helper');
+		expect(definitions).toHaveLength(1);
+		expect(definitions[0]?.path).toBe('src/util.ts');
+		expect(definitions[0]?.symbol.range).toEqual({ start: 1, end: 3 });
+		// The definition line is never among the usages.
+		expect(
+			index.findUsages('helper').some((u) => u.path === 'src/util.ts'),
+		).toBe(false);
+	});
+
+	it('derives the call graph including method, constructor, and recursive calls', async () => {
+		const index = await codeIntel.indexRepo(FixtureRepo);
+		expect(index.callGraph()).toEqual([
+			{
+				callerPath: 'src/core.ts',
+				callerName: 'run',
+				calleePath: 'src/core.ts',
+				calleeName: 'run',
+			},
+			{
+				callerPath: 'src/core.ts',
+				callerName: 'run',
+				calleePath: 'src/util.ts',
+				calleeName: 'Widget',
+			},
+			{
+				callerPath: 'src/core.ts',
+				callerName: 'run',
+				calleePath: 'src/util.ts',
+				calleeName: 'helper',
+			},
+			{
+				callerPath: 'src/ui.ts',
+				callerName: 'show',
+				calleePath: 'src/core.ts',
+				calleeName: 'run',
+			},
+			// Note: `show` only *passes* helper as a callback (kind 'reference'),
+			// so no show→helper call edge — findUsages still surfaces the site.
+		]);
+	});
+
+	it('orders files dependees-first for sequencePlan dependencyOrder', async () => {
+		const index = await codeIntel.indexRepo(FixtureRepo);
+		expect(index.fileDependencyOrder()).toEqual([
+			'src/util.ts',
+			'src/core.ts',
+			'src/ui.ts',
+		]);
+	});
+});
+
 describe('chunkBoundaryMap', () => {
 	it('builds a per-path boundary map, skipping unsupported and empty files', async () => {
 		const map = await chunkBoundaryMap(codeIntel, [
