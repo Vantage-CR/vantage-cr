@@ -30,6 +30,8 @@ export type PullRequestDiffInput = {
 export type PullRequestDiff = {
 	ref: PullRequestRef;
 	regions: readonly ChangedRegion[];
+	/** The exact commit the diff was taken against — read file contents here. */
+	headSha: string;
 };
 
 /** Clones `url` into `targetDir`. Thin wrapper for setting up a PR checkout. */
@@ -87,7 +89,7 @@ export async function acquirePullRequestDiff(
 		range: `${base.value}...${headSha}`,
 	});
 	if (!diff.ok) return diff;
-	return ok({ ref, regions: diff.value });
+	return ok({ ref, regions: diff.value, headSha });
 }
 
 /** Uses an explicit base if given, else the remote's default branch. */

@@ -17,6 +17,18 @@ importers:
       '@types/node':
         specifier: ^22.10.5
         version: 22.20.1
+      '@vantage-cr/code-intel':
+        specifier: workspace:*
+        version: link:packages/code-intel
+      '@vantage-cr/core':
+        specifier: workspace:*
+        version: link:packages/core
+      '@vantage-cr/ingest':
+        specifier: workspace:*
+        version: link:packages/ingest
+      '@vantage-cr/protocol':
+        specifier: workspace:*
+        version: link:packages/protocol
       tsx:
         specifier: ^4.19.2
         version: 4.23.1
