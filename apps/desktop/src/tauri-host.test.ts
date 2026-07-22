@@ -131,6 +131,17 @@ describe('TauriHost secrets port', () => {
 		expect(await host.secrets.remove('token')).toEqual(ok(undefined));
 		expect(await host.secrets.get('token')).toBeUndefined();
 	});
+
+	it('propagates keyring errors from get() — never conflated with absent', async () => {
+		const host = createTauriHost(
+			makeBindings({
+				async invoke() {
+					throw 'keychain locked';
+				},
+			}),
+		);
+		await expect(host.secrets.get('token')).rejects.toBeDefined();
+	});
 });
 
 describe('TauriHost workspacesDir', () => {
