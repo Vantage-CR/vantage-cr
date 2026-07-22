@@ -1,10 +1,5 @@
-import type { CodeIntel } from './code-intel';
+import type { CodeIntel, SourceFile } from './code-intel';
 import { languageForPath } from './code-intel';
-
-export type SourceFile = {
-	path: string;
-	source: string;
-};
 
 /**
  * Builds `buildPlan`'s `chunkBoundaries` map from a set of source files. Files

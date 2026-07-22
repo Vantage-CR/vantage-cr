@@ -1,4 +1,5 @@
 import type { LineRange } from '@vantage-cr/protocol';
+import type { RepoIndex } from './repo-index';
 
 /**
  * Languages the tree-sitter implementation can parse. TS/JS/TSX ship as prebuilt
@@ -60,6 +61,19 @@ export type CodeIntel = {
 	symbolsInRange(
 		request: SymbolsInRangeRequest,
 	): Promise<readonly CodeSymbol[]>;
+	/**
+	 * Analyzes a set of files into a repo-level index: definition lookup,
+	 * find-usages, call graph, and the dependees-first file order that feeds
+	 * `sequencePlan`'s `dependencyOrder`. Files with unsupported extensions are
+	 * skipped. Name-based and approximate — see `RepoIndex`.
+	 */
+	indexRepo(files: readonly SourceFile[]): Promise<RepoIndex>;
+};
+
+/** A file offered for analysis; `languageForPath` decides participation. */
+export type SourceFile = {
+	path: string;
+	source: string;
 };
 
 const EXTENSION_LANGUAGE: Record<string, SupportedLanguage> = {

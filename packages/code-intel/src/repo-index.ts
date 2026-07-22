@@ -1,0 +1,243 @@
+import type { CodeSymbol } from './code-intel';
+import type { ReferenceKind, SymbolReference } from './references';
+
+/**
+ * The pure, wasm-free repo-level derivation (concept §6): given per-file symbols
+ * and references extracted by the tree-sitter layer, answer definition lookup,
+ * find-usages, the call graph, and a dependees-first file order for
+ * `sequencePlan`'s injected `dependencyOrder`. Everything is name-based and
+ * deterministic: same analyses (in any order) → same answers.
+ */
+
+/** One analyzed file: its declared symbols and every reference site in it. */
+export type FileAnalysis = {
+	path: string;
+	symbols: readonly CodeSymbol[];
+	references: readonly SymbolReference[];
+};
+
+export type SymbolDefinition = {
+	path: string;
+	symbol: CodeSymbol;
+};
+
+export type SymbolUsage = {
+	path: string;
+	line: number;
+	kind: ReferenceKind;
+	/** Name of the enclosing top-level symbol, when the usage sits inside one. */
+	enclosingSymbol: string | undefined;
+};
+
+/** A name-based caller → callee edge; recursive calls yield self-edges. */
+export type CallEdge = {
+	callerPath: string;
+	callerName: string;
+	calleePath: string;
+	calleeName: string;
+};
+
+export type RepoIndex = {
+	/** Top-level definitions of `name` across the repo, (path, line)-ordered. */
+	resolveDefinition(name: string): readonly SymbolDefinition[];
+	/** Every use of `name` (definitions excluded at extraction), deterministic order. */
+	findUsages(name: string): readonly SymbolUsage[];
+	/** Deduped call/construct edges between top-level symbols, deterministic order. */
+	callGraph(): readonly CallEdge[];
+	/**
+	 * All analyzed paths, dependees first: when file A uses a name defined in
+	 * file B, B precedes A. Kahn's algorithm with lexicographic tie-breaks;
+	 * cycles are broken deterministically at the smallest remaining path.
+	 * Feeds `sequencePlan({ dependencyOrder })` directly.
+	 */
+	fileDependencyOrder(): readonly string[];
+};
+
+export function buildRepoIndex(analyses: readonly FileAnalysis[]): RepoIndex {
+	const files = [...analyses].sort((a, b) => comparePaths(a.path, b.path));
+	const definitionsByName = indexDefinitions(files);
+
+	return {
+		resolveDefinition(name) {
+			return definitionsByName.get(name) ?? [];
+		},
+		findUsages(name) {
+			const usages: SymbolUsage[] = [];
+			for (const file of files) {
+				for (const reference of file.references) {
+					if (reference.name !== name) continue;
+					usages.push({
+						path: file.path,
+						line: reference.line,
+						kind: reference.kind,
+						enclosingSymbol: enclosingTopLevel(file.symbols, reference.line),
+					});
+				}
+			}
+			return usages.sort(compareUsages);
+		},
+		callGraph() {
+			return deriveCallGraph(files, definitionsByName);
+		},
+		fileDependencyOrder() {
+			return orderDependeesFirst(files, definitionsByName);
+		},
+	};
+}
+
+/** Top-level definitions grouped by name, each group (path, line)-ordered. */
+function indexDefinitions(
+	files: readonly FileAnalysis[],
+): Map<string, SymbolDefinition[]> {
+	const byName = new Map<string, SymbolDefinition[]>();
+	for (const file of files) {
+		for (const symbol of file.symbols) {
+			if (!symbol.isTopLevel) continue;
+			const group = byName.get(symbol.name) ?? [];
+			group.push({ path: file.path, symbol });
+			byName.set(symbol.name, group);
+		}
+	}
+	for (const group of byName.values()) {
+		group.sort(
+			(a, b) =>
+				comparePaths(a.path, b.path) ||
+				a.symbol.range.start - b.symbol.range.start,
+		);
+	}
+	return byName;
+}
+
+/** The name of the top-level symbol whose span contains `line`, if any. */
+function enclosingTopLevel(
+	symbols: readonly CodeSymbol[],
+	line: number,
+): string | undefined {
+	for (const symbol of symbols) {
+		if (
+			symbol.isTopLevel &&
+			symbol.range.start <= line &&
+			line <= symbol.range.end
+		) {
+			return symbol.name;
+		}
+	}
+	return undefined;
+}
+
+function deriveCallGraph(
+	files: readonly FileAnalysis[],
+	definitionsByName: ReadonlyMap<string, readonly SymbolDefinition[]>,
+): CallEdge[] {
+	const edges = new Map<string, CallEdge>();
+	for (const file of files) {
+		for (const reference of file.references) {
+			if (reference.kind !== 'call' && reference.kind !== 'construct') continue;
+			const callerName = enclosingTopLevel(file.symbols, reference.line);
+			if (callerName === undefined) continue;
+			for (const definition of definitionsByName.get(reference.name) ?? []) {
+				const edge: CallEdge = {
+					callerPath: file.path,
+					callerName,
+					calleePath: definition.path,
+					calleeName: reference.name,
+				};
+				// NUL-joined key: identifiers and paths can never contain NUL, so
+				// distinct edges can never collide.
+				edges.set(
+					[
+						edge.callerPath,
+						edge.callerName,
+						edge.calleePath,
+						edge.calleeName,
+					].join('\u0000'),
+					edge,
+				);
+			}
+		}
+	}
+	return [...edges.entries()]
+		.sort(([a], [b]) => comparePaths(a, b))
+		.map(([, edge]) => edge);
+}
+
+/** Kahn's algorithm, dependees first, smallest path first at every choice. */
+function orderDependeesFirst(
+	files: readonly FileAnalysis[],
+	definitionsByName: ReadonlyMap<string, readonly SymbolDefinition[]>,
+): string[] {
+	const dependents = crossFileDependents(files, definitionsByName);
+	const inDegree = countInDegrees(files, dependents);
+
+	const order: string[] = [];
+	const remaining = new Set(inDegree.keys());
+	while (remaining.size > 0) {
+		const next = nextPath(remaining, inDegree);
+		if (next === undefined) break;
+		remaining.delete(next);
+		order.push(next);
+		for (const target of dependents.get(next) ?? []) {
+			if (remaining.has(target)) {
+				inDegree.set(target, (inDegree.get(target) ?? 1) - 1);
+			}
+		}
+	}
+	return order;
+}
+
+/** Incoming-edge counts per path; every analyzed file starts at zero. */
+function countInDegrees(
+	files: readonly FileAnalysis[],
+	dependents: ReadonlyMap<string, ReadonlySet<string>>,
+): Map<string, number> {
+	const inDegree = new Map<string, number>(files.map((file) => [file.path, 0]));
+	for (const targets of dependents.values()) {
+		for (const target of targets) {
+			inDegree.set(target, (inDegree.get(target) ?? 0) + 1);
+		}
+	}
+	return inDegree;
+}
+
+/**
+ * The smallest ready (in-degree 0) path; when a cycle leaves none ready, the
+ * smallest remaining path breaks it — deterministic either way.
+ */
+function nextPath(
+	remaining: ReadonlySet<string>,
+	inDegree: ReadonlyMap<string, number>,
+): string | undefined {
+	const ready = [...remaining].filter((path) => inDegree.get(path) === 0);
+	return (ready.length > 0 ? ready : [...remaining]).sort(comparePaths)[0];
+}
+
+/** Edges dependee → dependents: users of a name depend on its defining files. */
+function crossFileDependents(
+	files: readonly FileAnalysis[],
+	definitionsByName: ReadonlyMap<string, readonly SymbolDefinition[]>,
+): Map<string, Set<string>> {
+	const dependents = new Map<string, Set<string>>();
+	for (const file of files) {
+		for (const reference of file.references) {
+			for (const definition of definitionsByName.get(reference.name) ?? []) {
+				if (definition.path === file.path) continue;
+				const targets = dependents.get(definition.path) ?? new Set<string>();
+				targets.add(file.path);
+				dependents.set(definition.path, targets);
+			}
+		}
+	}
+	return dependents;
+}
+
+function compareUsages(a: SymbolUsage, b: SymbolUsage): number {
+	return (
+		comparePaths(a.path, b.path) ||
+		a.line - b.line ||
+		comparePaths(a.kind, b.kind)
+	);
+}
+
+function comparePaths(a: string, b: string): number {
+	return a < b ? -1 : a > b ? 1 : 0;
+}
