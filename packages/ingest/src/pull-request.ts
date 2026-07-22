@@ -28,13 +28,16 @@ const GITLAB_MR =
 export function parsePullRequestUrl(
 	url: string,
 ): Result<PullRequestRef, IngestError> {
-	const github = GITHUB_PR.exec(url);
-	if (github) {
-		return refFrom('github', github);
-	}
+	// GitLab first: its `/-/merge_requests/N` shape is more specific, so a
+	// project path that happens to contain `/pull/N` isn't mis-claimed by the
+	// GitHub pattern's greedy path segment.
 	const gitlab = GITLAB_MR.exec(url);
 	if (gitlab) {
 		return refFrom('gitlab', gitlab);
+	}
+	const github = GITHUB_PR.exec(url);
+	if (github) {
+		return refFrom('github', github);
 	}
 	return err<IngestError>({
 		code: 'unrecognized-url',
@@ -77,10 +80,19 @@ function refFrom(
 			message: 'malformed PR/MR URL',
 		});
 	}
+	// The number comes from untrusted URL input, so a non-positive value (e.g.
+	// `/pull/0`) is an expected parse failure, not a caller contract violation.
+	const number = Number.parseInt(rawNumber, 10);
+	if (!Number.isSafeInteger(number) || number <= 0) {
+		return err<IngestError>({
+			code: 'unrecognized-url',
+			message: `PR/MR number must be a positive integer: ${rawNumber}`,
+		});
+	}
 	return ok({
 		provider,
 		host,
 		projectPath: projectPath.replace(/\/$/, ''),
-		number: Number.parseInt(rawNumber, 10),
+		number,
 	});
 }

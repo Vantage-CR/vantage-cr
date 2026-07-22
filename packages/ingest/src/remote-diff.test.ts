@@ -144,6 +144,61 @@ describe('acquirePullRequestDiff', () => {
 		if (!result.ok) expect(result.error.code).toBe('unrecognized-url');
 	});
 
+	it('returns a Result (does not throw) for a /pull/0 URL', async () => {
+		const dir = initRepo();
+		const result = await acquirePullRequestDiff(nodeGitPort(), {
+			cwd: dir,
+			url: 'https://github.com/owner/repo/pull/0',
+		});
+		expect(result.ok).toBe(false);
+		if (!result.ok) expect(result.error.code).toBe('unrecognized-url');
+	});
+
+	it('honors an explicit (whitespace-padded) baseRef', async () => {
+		const { origin } = makeOriginWithPr('refs/pull/1/head');
+		const clone = join(makeTempDir('vcr-clone-'), 'repo');
+		await cloneRepository(nodeGitPort(), {
+			url: origin,
+			targetDir: clone,
+			cwd: makeTempDir('vcr-run-'),
+		});
+		const result = await acquirePullRequestDiff(nodeGitPort(), {
+			cwd: clone,
+			url: 'https://github.com/owner/repo/pull/1',
+			baseRef: '  origin/main  ',
+		});
+		expect(result.ok).toBe(true);
+		if (result.ok) {
+			expect(result.value.regions).toEqual([
+				{
+					path: 'app.ts',
+					ranges: [
+						{ start: 2, end: 2 },
+						{ start: 5, end: 5 },
+					],
+				},
+				{ path: 'new.ts', ranges: [{ start: 1, end: 2 }] },
+			]);
+		}
+	});
+
+	it('returns base-unresolved when no base is given and origin/HEAD is absent', async () => {
+		const { origin } = makeOriginWithPr('refs/pull/1/head');
+		const clone = join(makeTempDir('vcr-clone-'), 'repo');
+		await cloneRepository(nodeGitPort(), {
+			url: origin,
+			targetDir: clone,
+			cwd: makeTempDir('vcr-run-'),
+		});
+		git(clone, ['remote', 'set-head', 'origin', '-d']); // drop origin/HEAD
+		const result = await acquirePullRequestDiff(nodeGitPort(), {
+			cwd: clone,
+			url: 'https://github.com/owner/repo/pull/1',
+		});
+		expect(result.ok).toBe(false);
+		if (!result.ok) expect(result.error.code).toBe('base-unresolved');
+	});
+
 	it('returns git-failed when the head ref is not on the remote', async () => {
 		const { origin } = makeOriginWithPr('refs/pull/1/head');
 		const clone = join(makeTempDir('vcr-clone-'), 'repo');

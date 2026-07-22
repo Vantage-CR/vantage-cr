@@ -71,12 +71,20 @@ export async function acquirePullRequestDiff(
 		return err({ code: 'git-failed', message: fetched.error.message });
 	}
 
+	// Pin the fetched head to a sha immediately, so a concurrent fetch on the
+	// same checkout can't move FETCH_HEAD out from under the diff.
+	const head = await git.run(input.cwd, ['rev-parse', 'FETCH_HEAD']);
+	if (!head.ok) {
+		return err({ code: 'git-failed', message: head.error.message });
+	}
+	const headSha = head.value.trim();
+
 	const base = await resolveBase(git, input.cwd, input.baseRef, remote);
 	if (!base.ok) return base;
 
 	const diff = await acquireLocalDiff(git, {
 		cwd: input.cwd,
-		range: `${base.value}...FETCH_HEAD`,
+		range: `${base.value}...${headSha}`,
 	});
 	if (!diff.ok) return diff;
 	return ok({ ref, regions: diff.value });
@@ -90,7 +98,7 @@ async function resolveBase(
 	remote: string,
 ): Promise<Result<string, IngestError>> {
 	if (baseRef !== undefined && baseRef.trim() !== '') {
-		return ok(baseRef);
+		return ok(baseRef.trim());
 	}
 	const head = await git.run(cwd, [
 		'rev-parse',

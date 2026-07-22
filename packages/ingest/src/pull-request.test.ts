@@ -58,6 +58,30 @@ describe('parsePullRequestUrl', () => {
 		}
 	});
 
+	it('rejects a non-positive PR/MR number (e.g. /pull/0)', () => {
+		for (const url of [
+			'https://github.com/o/r/pull/0',
+			'https://github.com/o/r/pull/00',
+			'https://gitlab.com/o/r/-/merge_requests/0',
+		]) {
+			const result = parsePullRequestUrl(url);
+			expect(result.ok).toBe(false);
+			if (!result.ok) expect(result.error.code).toBe('unrecognized-url');
+		}
+	});
+
+	it('prefers the more-specific GitLab MR shape when both could match', () => {
+		const result = parsePullRequestUrl(
+			'https://gitlab.com/x/pull/9/-/merge_requests/5',
+		);
+		expect(result.ok).toBe(true);
+		if (result.ok) {
+			expect(result.value.provider).toBe('gitlab');
+			expect(result.value.number).toBe(5);
+			expect(result.value.projectPath).toBe('x/pull/9');
+		}
+	});
+
 	it('rejects a URL that is neither a PR nor an MR', () => {
 		for (const url of [
 			'https://github.com/o/r',
