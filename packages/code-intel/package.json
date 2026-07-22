@@ -9,6 +9,14 @@
 	},
 	"scripts": {
 		"typecheck": "tsc --noEmit",
-		"test": "vitest run --passWithNoTests"
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@vantage-cr/protocol": "workspace:*",
+		"tree-sitter-wasms": "0.1.12",
+		"web-tree-sitter": "0.25.10"
+	},
+	"devDependencies": {
+		"fast-check": "^4.1.1"
 	}
 }
