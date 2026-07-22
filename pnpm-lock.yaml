@@ -50,7 +50,15 @@ importers:
         specifier: ^4.1.1
         version: 4.9.0
 
-  packages/ingest: {}
+  packages/ingest:
+    dependencies:
+      '@vantage-cr/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+    devDependencies:
+      fast-check:
+        specifier: ^4.1.1
+        version: 4.9.0
 
   packages/protocol:
     dependencies:
