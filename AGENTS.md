@@ -158,5 +158,6 @@ are the non-obvious gotchas.
   `gh api --method PUT orgs/vantage-cr/public_members/<login>`. See the
   [public-flip checklist](docs/public-flip-checklist.md).
 - **Branch protection / rulesets need a public repo or GitHub Pro.** On the free plan a private
-  repo returns 403; `scripts/apply-branch-protection.sh` therefore activates only at the
-  public-flip (issue #2).
+  repo returns 403, so the `protect-main` ruleset (codified by `scripts/apply-branch-protection.sh`,
+  added by issue #2 / PR #29) can only be applied at the public-flip. See the
+  [public-flip checklist](docs/public-flip-checklist.md).
