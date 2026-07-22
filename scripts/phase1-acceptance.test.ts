@@ -119,4 +119,28 @@ describe('phase 1 acceptance pipeline (local mode)', () => {
 		const bad = await runAcceptance(systemGitPort(), {});
 		expect(bad.ok).toBe(false);
 	});
+
+	it('rejects degenerate local-mode inputs as Results, never throws', async () => {
+		const repo = makeFixtureRepo();
+		// Empty range.
+		const empty = await runAcceptance(systemGitPort(), {
+			cwd: repo,
+			range: '   ',
+		});
+		expect(empty.ok).toBe(false);
+		// --base is PR-mode only.
+		const withBase = await runAcceptance(systemGitPort(), {
+			cwd: repo,
+			range: 'main...feature',
+			baseRef: 'main',
+		});
+		expect(withBase.ok).toBe(false);
+		// A bare committish would diff the working tree — unreadable via git show.
+		const bare = await runAcceptance(systemGitPort(), {
+			cwd: repo,
+			range: 'main',
+		});
+		expect(bare.ok).toBe(false);
+		if (!bare.ok) expect(bare.error.message).toContain('two-sided');
+	});
 });

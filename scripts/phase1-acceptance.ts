@@ -136,10 +136,29 @@ async function acquireRegions(
 		});
 	}
 
-	if (input.cwd === undefined || input.range === undefined) {
+	if (
+		input.cwd === undefined ||
+		input.range === undefined ||
+		input.range.trim() === ''
+	) {
 		return err<IngestError>({
 			code: 'unrecognized-url',
 			message: 'provide a PR url, or --cwd with --range',
+		});
+	}
+	if (input.baseRef !== undefined) {
+		return err<IngestError>({
+			code: 'unrecognized-url',
+			message: '--base applies to PR mode only; encode the base in --range',
+		});
+	}
+	// A bare committish would diff against the working tree, whose content
+	// cannot be read back via `git show` — require an explicit two-sided range
+	// so the head side is a commit.
+	if (!input.range.includes('..')) {
+		return err<IngestError>({
+			code: 'unrecognized-url',
+			message: `--range must be two-sided (<base>..<head>), got: ${input.range}`,
 		});
 	}
 	const diff = await acquireLocalDiff(git, {
