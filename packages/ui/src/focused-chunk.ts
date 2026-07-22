@@ -5,6 +5,13 @@ import { selectLedger } from './workspace-store';
 /**
  * What the chunk viewer needs for the focused plan item: the file to display
  * and that file's ledger slice (every changed line with its coverage state).
+ *
+ * Deliberately WHOLE-FILE: when several plan items share a file, the viewer
+ * paints the other items' changed lines too — in their own ledger states
+ * (typically `untouched`), never inheriting the focused item's. The reviewer
+ * sees the surrounding change context and its true audit state at once; only
+ * the ledger (deriveFileAudit) decides which lines the focus marked seen.
+ *
  * A multi-region item displays its first (primary) path; cross-file paging
  * arrives with the navigation work (#14/#15).
  */

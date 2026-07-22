@@ -25,8 +25,12 @@ export type CoverageLine = {
 export type CoverageUpdate = {
 	lines: readonly CoverageLine[];
 	/**
-	 * The doc line count this update was computed against. A mismatch (stale
-	 * ledger racing a document swap) drops the update instead of mis-painting.
+	 * The doc line count this update was computed against; a mismatch drops
+	 * the update instead of mis-painting. This protects EXTERNAL dispatchers
+	 * that compute updates asynchronously — ChunkViewer's own path dispatches
+	 * synchronously after a swap, where the effect's cancellation already
+	 * prevents cross-document application. Line count is an identity proxy,
+	 * not proof; async callers should also gate on the path they loaded.
 	 */
 	forDocLines: number;
 };

@@ -60,6 +60,67 @@ describe('ChunkViewer', () => {
 		expect(content?.getAttribute('contenteditable')).toBe('false');
 	});
 
+	it('review actions redecorate WITHOUT reloading or replacing the document', async () => {
+		const { store, loads } = setup();
+		act(() => store.getState().focusItem('alpha.ts#0'));
+		await waitFor(() => expect(screen.getByText('const a = 1;')).toBeTruthy());
+		const contentBefore = screen
+			.getByTestId('chunk-editor')
+			.querySelector('.cm-content');
+
+		// Deciding the focused item must not re-fetch the source or swap the
+		// EditorState — scroll/selection survive review actions.
+		act(() => store.getState().decide('alpha.ts#0', 'approved'));
+		await waitFor(() => {
+			const reviewed = screen
+				.getByTestId('chunk-editor')
+				.querySelectorAll('[data-coverage="reviewed"]');
+			expect(reviewed.length).toBe(2);
+		});
+		expect(loads).toEqual(['alpha.ts']);
+		const contentAfter = screen
+			.getByTestId('chunk-editor')
+			.querySelector('.cm-content');
+		expect(contentAfter).toBe(contentBefore);
+	});
+
+	it('paints co-located items in their OWN ledger states (whole-file view)', async () => {
+		// Two items in one file via chunk boundaries: lines 1-2 and lines 3-4.
+		const regions: readonly ChangedRegion[] = [
+			{ path: 'multi.ts', ranges: [{ start: 1, end: 4 }] },
+		];
+		const store = createWorkspaceStore({
+			plan: buildPlan({
+				changedRegions: regions,
+				rationale: 'r',
+				grouping: 'by-function',
+				chunkBoundaries: new Map([['multi.ts', [1, 3]]]),
+			}),
+			changedRegions: regions,
+			deviceId: 'test-device',
+		});
+		render(
+			<ChunkViewer
+				store={store}
+				loadSource={async () => 'one\ntwo\nthree\nfour'}
+			/>,
+		);
+
+		act(() => store.getState().focusItem('multi.ts#0'));
+		await waitFor(() => expect(screen.getByText('one')).toBeTruthy());
+		const editor = screen.getByTestId('chunk-editor');
+		// The focused item's lines are seen; its neighbor's stay untouched —
+		// visible as context, never inheriting the focus.
+		const byState = (state: string) =>
+			[...editor.querySelectorAll(`[data-coverage="${state}"]`)].map(
+				(el) => el.textContent,
+			);
+		await waitFor(() => {
+			expect(byState('seen')).toEqual(['one', 'two']);
+		});
+		expect(byState('untouched')).toEqual(['three', 'four']);
+	});
+
 	it('swaps the document when focus moves to another file', async () => {
 		const { store, loads } = setup();
 		act(() => store.getState().focusItem('alpha.ts#0'));

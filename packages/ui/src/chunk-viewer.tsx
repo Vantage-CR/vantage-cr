@@ -48,15 +48,23 @@ export function ChunkViewer({
 		};
 	}, []);
 
-	// Focus change → load the file, swap the document, repaint coverage.
+	// A new file swaps the document; a coverage-only change (any CR event
+	// produces a fresh chunk snapshot) just re-dispatches decorations — the
+	// document, scroll, and selection are untouched by review actions.
+	const loadedPathRef = useRef<string | undefined>(undefined);
 	useEffect(() => {
 		const view = viewRef.current;
 		if (chunk === undefined || view === undefined) return;
+		if (chunk.path === loadedPathRef.current) {
+			dispatchCoverage(view, chunk);
+			return;
+		}
 		let cancelled = false;
 		void loadSource(chunk.path).then((source) => {
 			const liveView = viewRef.current;
 			if (cancelled || liveView === undefined) return;
 			liveView.setState(stateFor(source));
+			loadedPathRef.current = chunk.path;
 			dispatchCoverage(liveView, chunk);
 			setLoadedPath(chunk.path);
 		});
@@ -69,7 +77,11 @@ export function ChunkViewer({
 	// once with empty deps); the prompt overlays it until an item is focused.
 	return (
 		<section
-			aria-label={chunk === undefined ? 'Chunk' : `Chunk: ${chunk.path}`}
+			// Announce what is DISPLAYED — during a load the old document is
+			// still on screen, so the label follows loadedPath.
+			aria-label={
+				chunk === undefined ? 'Chunk' : `Chunk: ${loadedPath ?? chunk.path}`
+			}
 			style={{ height: '100%' }}
 		>
 			{chunk === undefined ? (
