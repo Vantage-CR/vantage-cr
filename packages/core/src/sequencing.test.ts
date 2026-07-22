@@ -1,4 +1,8 @@
-import type { ChangedRegion, SequencingStrategy } from '@vantage-cr/protocol';
+import type {
+	ChangedRegion,
+	PlanFile,
+	SequencingStrategy,
+} from '@vantage-cr/protocol';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { checkCoverageInvariant } from './coverage';
@@ -88,6 +92,35 @@ describe('sequencePlan', () => {
 		expect(
 			sequencePlan({ plan, sequencing: 'bottom-up' }).strategy.sequencing,
 		).toBe('bottom-up');
+	});
+
+	it('orders a multi-region item by its smallest path', () => {
+		// A merged item spanning two files — sequencing keys on the
+		// lexicographically smallest path ('a.ts'), placing it before 'm.ts'.
+		const plan: PlanFile = {
+			version: 1,
+			strategy: { grouping: 'by-file', sequencing: 'dependency-order' },
+			rationale: 'r',
+			items: [
+				{
+					id: 'mid',
+					title: 'm.ts',
+					regions: [{ path: 'm.ts', ranges: [{ start: 1, end: 1 }] }],
+					state: 'pending',
+				},
+				{
+					id: 'multi',
+					title: 'multi',
+					regions: [
+						{ path: 'z.ts', ranges: [{ start: 9, end: 9 }] },
+						{ path: 'a.ts', ranges: [{ start: 2, end: 2 }] },
+					],
+					state: 'pending',
+				},
+			],
+		};
+		const result = sequencePlan({ plan, sequencing: 'types-first' });
+		expect(result.items.map((i) => i.id)).toEqual(['multi', 'mid']); // a.ts < m.ts
 	});
 
 	it('property: every strategy is a pure reorder that preserves coverage', () => {

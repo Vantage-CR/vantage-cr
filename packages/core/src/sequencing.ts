@@ -1,5 +1,4 @@
 import type {
-	GroupingStrategy,
 	PlanFile,
 	PlanItem,
 	SequencingStrategy,
@@ -13,12 +12,6 @@ import type {
  * These orderings are a loose preference layer: they shape how the map is
  * walked, never what is on it.
  */
-
-export const GROUPING_STRATEGIES: readonly GroupingStrategy[] = [
-	'by-file',
-	'by-function',
-	'by-logical-chunk',
-];
 
 export const SEQUENCING_STRATEGIES: readonly SequencingStrategy[] = [
 	'types-first',

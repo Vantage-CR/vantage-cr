@@ -19,6 +19,12 @@ import type {
  * Output items are in a canonical order (path, then first line); per-strategy
  * ordering is a pure reorder layered on top later.
  */
+export const GROUPING_STRATEGIES: readonly GroupingStrategy[] = [
+	'by-file',
+	'by-function',
+	'by-logical-chunk',
+];
+
 export type PlanBuildInput = {
 	changedRegions: readonly ChangedRegion[];
 	/** Rationale distilled from the setup chat before it closed. */
