@@ -52,23 +52,43 @@ export function createWorkspaceStore(input: WorkspaceInput): WorkspaceStore {
 	const { deviceId } = input;
 
 	return createStore<WorkspaceState>((set, get) => {
-		/** The next monotonic sequence number for this device's timeline. */
+		/**
+		 * The next sequence number for THIS device: seq is monotonic per device
+		 * (crEventBase), so a merged timeline containing other devices' events
+		 * must not influence it — only our own maximum does.
+		 */
 		function nextSeq(): number {
-			return (get().events.at(-1)?.seq ?? 0) + 1;
+			let highest = 0;
+			for (const event of get().events) {
+				if (event.deviceId === deviceId && event.seq > highest) {
+					highest = event.seq;
+				}
+			}
+			return highest + 1;
 		}
 
-		/** Appends a complete event; optionally moves one item to a new state. */
+		/** One atomic set: append the event and apply any state/focus change. */
 		function push(
 			event: CrEvent,
-			itemState?: { itemId: string; state: PlanItemState },
+			changes?: {
+				itemState?: { itemId: string; state: PlanItemState };
+				focusItemId?: string;
+			},
 		): void {
 			const { events, plan } = get();
 			set({
 				events: [...events, event],
 				plan:
-					itemState === undefined
+					changes?.itemState === undefined
 						? plan
-						: withItemState(plan, itemState.itemId, itemState.state),
+						: withItemState(
+								plan,
+								changes.itemState.itemId,
+								changes.itemState.state,
+							),
+				...(changes?.focusItemId === undefined
+					? {}
+					: { focusedItemId: changes.focusItemId }),
 			});
 		}
 
@@ -79,30 +99,34 @@ export function createWorkspaceStore(input: WorkspaceInput): WorkspaceStore {
 			focusedItemId: undefined,
 			focusItem(itemId) {
 				requireItem(get().plan, itemId);
-				set({ focusedItemId: itemId });
-				push({ type: 'item-viewed', itemId, seq: nextSeq(), deviceId });
+				push(
+					{ type: 'item-viewed', itemId, seq: nextSeq(), deviceId },
+					{ focusItemId: itemId },
+				);
 			},
 			startReview(itemId) {
 				requireItem(get().plan, itemId);
 				push(
 					{ type: 'review-started', itemId, seq: nextSeq(), deviceId },
-					{ itemId, state: 'in-review' },
+					{ itemState: { itemId, state: 'in-review' } },
 				);
 			},
 			decide(itemId, decision) {
 				requireItem(get().plan, itemId);
 				push(
 					{ type: 'decision', itemId, decision, seq: nextSeq(), deviceId },
-					{ itemId, state: decision },
+					{ itemState: { itemId, state: decision } },
 				);
 			},
 			exclude(itemId, reason) {
 				requireItem(get().plan, itemId);
+				// Precondition, not user-input validation: the input surface must
+				// validate before calling — an empty reason here is a caller bug.
 				if (reason.trim() === '')
 					throw new Error('exclusion requires a logged reason');
 				push(
 					{ type: 'item-excluded', itemId, reason, seq: nextSeq(), deviceId },
-					{ itemId, state: 'excluded' },
+					{ itemState: { itemId, state: 'excluded' } },
 				);
 			},
 		};

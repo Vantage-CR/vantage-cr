@@ -20,7 +20,7 @@ export function CoverageMinimap({ store }: CoverageMinimapProps): ReactElement {
 
 	return (
 		<div
-			role="img"
+			role="group"
 			aria-label="Coverage minimap"
 			data-testid="coverage-minimap"
 			style={MINIMAP_STYLE}

@@ -1,5 +1,6 @@
 import { buildPlan } from '@vantage-cr/core';
 import type { ChangedRegion } from '@vantage-cr/protocol';
+import { crEventSchema } from '@vantage-cr/protocol';
 import { describe, expect, it } from 'vitest';
 import {
 	createWorkspaceStore,
@@ -38,17 +39,31 @@ describe('workspace store — event timeline', () => {
 		expect(events.every((e) => e.deviceId === 'test-device')).toBe(true);
 	});
 
-	it('continues seq after preloaded events', () => {
+	it('seq is monotonic PER DEVICE — other devices in a merged timeline never influence it', () => {
 		const store = createWorkspaceStore({
 			plan: buildPlan({ changedRegions: REGIONS, rationale: 'r' }),
 			changedRegions: REGIONS,
 			deviceId: 'test-device',
+			// A merged timeline: our device reached 10, another device's events
+			// were concatenated after (their own sequence, lower numbers).
 			events: [
-				{ type: 'item-viewed', itemId: 'a.ts#0', seq: 7, deviceId: 'other' },
+				{
+					type: 'item-viewed',
+					itemId: 'a.ts#0',
+					seq: 10,
+					deviceId: 'test-device',
+				},
+				{ type: 'item-viewed', itemId: 'a.ts#0', seq: 1, deviceId: 'other' },
+				{ type: 'item-viewed', itemId: 'b.ts#0', seq: 2, deviceId: 'other' },
 			],
 		});
 		store.getState().focusItem('b.ts#0');
-		expect(store.getState().events.at(-1)?.seq).toBe(8);
+		// max(test-device) is 10, so the next OUR event is 11 — never last+1 (3),
+		// which would collide with our own earlier seq and break the audit order.
+		expect(store.getState().events.at(-1)).toMatchObject({
+			seq: 11,
+			deviceId: 'test-device',
+		});
 	});
 
 	it('rejects unknown item ids and empty exclusion reasons', () => {
@@ -59,6 +74,30 @@ describe('workspace store — event timeline', () => {
 		expect(() => store.getState().exclude('a.ts#0', '  ')).toThrow(
 			'requires a logged reason',
 		);
+	});
+
+	it('every appended event conforms to crEventSchema', () => {
+		const store = makeStore();
+		store.getState().focusItem('a.ts#0');
+		store.getState().startReview('a.ts#0');
+		store.getState().decide('a.ts#0', 'approved');
+		store.getState().exclude('b.ts#0', 'vendored');
+		for (const event of store.getState().events) {
+			expect(crEventSchema.safeParse(event).success).toBe(true);
+		}
+	});
+
+	it('appends atomically: subscribers never observe focus without its event', () => {
+		const store = makeStore();
+		const observed: { focused: string | undefined; events: number }[] = [];
+		store.subscribe((state) =>
+			observed.push({
+				focused: state.focusedItemId,
+				events: state.events.length,
+			}),
+		);
+		store.getState().focusItem('a.ts#0');
+		expect(observed).toEqual([{ focused: 'a.ts#0', events: 1 }]);
 	});
 
 	it('decision flips append new events — the timeline is never rewritten', () => {
