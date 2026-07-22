@@ -152,3 +152,12 @@ are the non-obvious gotchas.
   If the hook blocks your push, fill the plan first: `pnpm run work plan <n>`.
 - **The `esbuild` "Ignored build scripts" warning from `pnpm install` is harmless** — pnpm 10
   blocks postinstall scripts by default. No `pnpm approve-builds` needed.
+- **Org members must be *public* members of `vantage-cr`.** CI's `GITHUB_TOKEN` cannot see
+  private org membership, so a private member's own issues resolve to an untrusted
+  `author_association` and the `work check` trust gate fails them. Make membership public with
+  `gh api --method PUT orgs/vantage-cr/public_members/<login>`. See the
+  [public-flip checklist](docs/public-flip-checklist.md).
+- **Branch protection / rulesets need a public repo or GitHub Pro.** On the free plan a private
+  repo returns 403, so the `protect-main` ruleset (codified by `scripts/apply-branch-protection.sh`,
+  added by issue #2 / PR #29) can only be applied at the public-flip. See the
+  [public-flip checklist](docs/public-flip-checklist.md).
