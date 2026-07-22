@@ -5,7 +5,25 @@
 	"type": "module",
 	"description": "Tauri shell + TauriHost adapter (AGPL desktop pipeline).",
 	"scripts": {
+		"dev": "vite",
+		"build": "vite build",
+		"tauri": "tauri",
 		"typecheck": "tsc --noEmit",
-		"test": "vitest run --passWithNoTests"
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@tauri-apps/api": "^2.9.0",
+		"@tauri-apps/plugin-fs": "^2.4.4",
+		"@tauri-apps/plugin-shell": "^2.3.1",
+		"@vantage-cr/protocol": "workspace:*",
+		"react": "^19.2.0",
+		"react-dom": "^19.2.0"
+	},
+	"devDependencies": {
+		"@tauri-apps/cli": "^2.9.6",
+		"@types/react": "^19.2.0",
+		"@types/react-dom": "^19.2.0",
+		"@vitejs/plugin-react": "^4.7.0",
+		"vite": "^6.4.3"
 	}
 }
