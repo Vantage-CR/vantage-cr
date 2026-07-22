@@ -36,6 +36,19 @@ export function useKeymap(input: UseKeymapInput): KeymapState {
 	const context = useStore(store, selectReviewContext);
 	const [pending, setPending] = useState<KeymapState>(EMPTY_PENDING);
 
+	// A context change mid-chord re-filters the advertised continuations: the
+	// popup must never offer a key the engine would now cancel (the engine
+	// itself re-checks `when` at fire time — this keeps the display honest).
+	useEffect(() => {
+		setPending((current) => {
+			if (current.prefix.length === 0) return current;
+			const available = engine.continuations(current.prefix, context);
+			return available.length === 0
+				? EMPTY_PENDING
+				: { prefix: current.prefix, available };
+		});
+	}, [engine, context]);
+
 	useEffect(() => {
 		const listenTarget = target ?? window;
 		const onKeyDown = (event: Event): void =>
@@ -85,7 +98,11 @@ export function normalizeKey(event: KeyboardEvent): string | undefined {
 	if (event.key === 'Control' || event.key === 'Shift') return undefined;
 	const base = event.key.length === 1 ? event.key : undefined;
 	if (base === undefined) return undefined;
-	return event.ctrlKey ? `Ctrl-${base.toLowerCase()}` : base;
+	// Caps Lock must not dead-key the grammar: unshifted letters fold to
+	// lowercase. A deliberate Shift+letter stays uppercase (a distinct token
+	// for a future grammar); punctuation arrives layout-resolved in event.key.
+	const folded = event.shiftKey ? base : base.toLowerCase();
+	return event.ctrlKey ? `Ctrl-${folded.toLowerCase()}` : folded;
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {

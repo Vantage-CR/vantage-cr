@@ -5,6 +5,10 @@ import type { WorkspaceStore } from './workspace-store';
  * Routes fired keymap commands to their effects: review actions go to the
  * store; navigation walks the plan order; peek and panel commands go to
  * injected handlers (their surfaces arrive with #15/#16 — defaults no-op).
+ *
+ * Focus is re-read live at execution: a keypress racing a focus change
+ * deliberately no-ops rather than throwing into the key handler — the
+ * bindings' `when` guards make an unfocused fire a race, not a caller bug.
  */
 
 export type CommandHandlers = {

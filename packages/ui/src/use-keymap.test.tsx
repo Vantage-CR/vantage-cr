@@ -99,6 +99,32 @@ describe('useKeymap + WhichKey', () => {
 		expect(store.getState().plan.items[0]?.state).toBe('approved');
 	});
 
+	it('refreshes the popup when a context change withdraws continuations', () => {
+		const store = makeStore();
+		render(<Harness store={store} commands={[]} />);
+
+		pressKey(']'); // focus a.ts#0
+		pressKey('r');
+		expect(screen.getByRole('dialog', { name: 'Available keys' })).toBeTruthy();
+
+		// The focused item reaches a terminal state from outside the keyboard
+		// flow (e.g. a synced decision) — every r-chord is now unavailable, so
+		// the popup must close rather than advertise dead keys.
+		act(() => store.getState().decide('a.ts#0', 'approved'));
+		expect(screen.queryByRole('dialog')).toBeNull();
+	});
+
+	it('folds unshifted letters so Caps Lock cannot dead-key chords', () => {
+		const store = makeStore();
+		const commands: ReviewCommand[] = [];
+		render(<Harness store={store} commands={commands} />);
+		pressKey(']');
+		// Caps Lock: event.key is uppercase but shiftKey is false.
+		pressKey('R', { shiftKey: false });
+		pressKey('A', { shiftKey: false });
+		expect(commands).toEqual(['nav.next-item', 'review.approve']);
+	});
+
 	it('ignores keys from editable targets', () => {
 		const store = makeStore();
 		const commands: ReviewCommand[] = [];

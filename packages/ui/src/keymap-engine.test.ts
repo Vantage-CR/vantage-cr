@@ -70,6 +70,14 @@ describe('keymap engine', () => {
 		});
 	});
 
+	it('never fires a chord whose when fails AT FIRE TIME, even mid-prefix', () => {
+		const engine = createKeymapEngine(BINDINGS);
+		// Prefix accepted while armed…
+		expect(engine.press('r', ARMED).kind).toBe('pending');
+		// …context flips before the continuation: the chord must cancel, not fire.
+		expect(engine.press('a', DISARMED)).toEqual({ kind: 'cancelled' });
+	});
+
 	it('supports modifier tokens as chord steps', () => {
 		const engine = createKeymapEngine(BINDINGS);
 		expect(engine.press('Ctrl-w', ARMED).kind).toBe('pending');

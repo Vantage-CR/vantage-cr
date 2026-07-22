@@ -14,7 +14,11 @@ import type { KeymapState } from './use-keymap';
  */
 export type WhichKeyProps = {
 	pending: KeymapState;
-	/** Fires the continuation as if its key were pressed (mouse parity). */
+	/**
+	 * Fires the continuation as if its key were pressed (mouse parity).
+	 * Dispatch a KeyboardEvent to the SAME target `useKeymap` listens on —
+	 * the engine re-checks availability, so a stale pick safely cancels.
+	 */
 	onPick: (key: string) => void;
 	/** Reveal delay in ms; tests pass 0. */
 	delayMs?: number;
