@@ -13,6 +13,8 @@
 		"forceConsistentCasingInFileNames": true
 	},
 	"include": [
+		"scripts/phase1-acceptance.ts",
+		"scripts/phase1-acceptance.test.ts",
 		"scripts/work-issues.ts",
 		"scripts/work-issues/**/*.ts",
 		"vitest.config.scripts.ts"

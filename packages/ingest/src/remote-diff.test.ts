@@ -74,6 +74,8 @@ describe('acquirePullRequestDiff', () => {
 		expect(viaLocal.ok).toBe(true);
 		if (viaPr.ok && viaLocal.ok) {
 			expect(viaPr.value.ref).toMatchObject({ provider: 'github', number: 1 });
+			// The exact diffed commit is exposed so callers can read files at it.
+			expect(viaPr.value.headSha).toBe(headSha);
 			expect(viaPr.value.regions).toEqual(viaLocal.value);
 			expect(viaPr.value.regions).toEqual([
 				{
