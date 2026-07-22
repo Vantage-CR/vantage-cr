@@ -5,5 +5,6 @@ export {
 	coversAtLeast,
 	isTerminalState,
 } from './coverage';
+export { deriveFileAudit } from './file-audit';
 export type { MutationRejection, PlanMutation } from './mutation-gate';
 export { applyPlanMutation } from './mutation-gate';
