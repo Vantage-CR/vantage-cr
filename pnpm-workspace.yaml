@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+  - packages/*
+  - ee/*
+
+# vite 7 requires Node >= 20.19; pin 6 so default local Node (20.14) runs vitest.
+overrides:
+  vite: ^6.4.3

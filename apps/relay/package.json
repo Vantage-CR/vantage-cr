@@ -1,0 +1,11 @@
+{
+	"name": "vantage-relay",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"description": "Minimal OAuth callback relay for consumer-drive sync targets.",
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run --passWithNoTests"
+	}
+}

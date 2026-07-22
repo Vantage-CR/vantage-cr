@@ -1,0 +1,11 @@
+{
+	"name": "vantage-desktop",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"description": "Tauri shell + TauriHost adapter (AGPL desktop pipeline).",
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run --passWithNoTests"
+	}
+}

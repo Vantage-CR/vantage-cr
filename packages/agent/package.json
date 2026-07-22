@@ -1,0 +1,14 @@
+{
+	"name": "@vantage-cr/agent",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"description": "Model-agnostic AI layer: providers, prompts, structured proposal schemas.",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run --passWithNoTests"
+	}
+}

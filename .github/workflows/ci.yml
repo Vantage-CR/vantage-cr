@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Work tracking (shape check)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: pnpm run work check
+      - name: Work tracking (PR gate)
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: pnpm run work gate --pr "${{ github.event.number }}"
+      - name: Work CLI (typecheck + tests)
+        run: |
+          pnpm run typecheck:scripts
+          pnpm run test:scripts
+      - name: Typecheck (packages, apps)
+        run: pnpm turbo run typecheck --filter=./packages/* --filter=./apps/*
+      - name: Tests (packages, apps)
+        run: pnpm turbo run test --filter=./packages/* --filter=./apps/*
+      - name: Biome
+        run: pnpm biome check packages apps scripts

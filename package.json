@@ -1,0 +1,26 @@
+{
+	"name": "vantage-cr",
+	"private": true,
+	"packageManager": "pnpm@10.33.0",
+	"engines": {
+		"node": ">=20"
+	},
+	"scripts": {
+		"build": "turbo run build",
+		"typecheck": "turbo run typecheck",
+		"lint": "biome check packages apps scripts",
+		"test": "turbo run test",
+		"check": "turbo run typecheck test && biome check packages apps scripts",
+		"work": "tsx scripts/work-issues.ts",
+		"test:scripts": "vitest run --config vitest.config.scripts.ts",
+		"typecheck:scripts": "tsc --noEmit"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.5.0",
+		"@types/node": "^22.10.5",
+		"tsx": "^4.19.2",
+		"turbo": "^2.3.3",
+		"typescript": "^5.7.3",
+		"vitest": "^3.2.6"
+	}
+}

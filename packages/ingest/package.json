@@ -1,0 +1,14 @@
+{
+	"name": "@vantage-cr/ingest",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"description": "Diff acquisition: local/remote git, GitHub PR, GitLab MR.",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run --passWithNoTests"
+	}
+}

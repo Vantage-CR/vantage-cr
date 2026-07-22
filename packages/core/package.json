@@ -1,0 +1,20 @@
+{
+	"name": "@vantage-cr/core",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"description": "Deterministic domain core: plan, coverage invariant, audit ledgers, mutation gate.",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@vantage-cr/protocol": "workspace:*"
+	},
+	"devDependencies": {
+		"fast-check": "^4.1.1"
+	}
+}

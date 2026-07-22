@@ -1,0 +1,14 @@
+{
+	"name": "@vantage-cr/ui",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"description": "React review workspace: panels, keymap engine, chat surfaces, peek stack.",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run --passWithNoTests"
+	}
+}

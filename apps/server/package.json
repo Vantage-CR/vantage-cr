@@ -1,0 +1,11 @@
+{
+	"name": "vantage-server",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"description": "Hono server host: auth + server-side storage (hosted/self-hosted pipeline).",
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run --passWithNoTests"
+	}
+}

@@ -1,0 +1,17 @@
+{
+	"name": "@vantage-cr/protocol",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"description": "Shared contracts: HostAdapter, ReviewSessionApi, workspace file-format schemas.",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run --passWithNoTests"
+	},
+	"dependencies": {
+		"zod": "^4.0.0"
+	}
+}

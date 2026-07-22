@@ -1,0 +1,100 @@
+{
+	"permissions": {
+		"allow": [
+			"Bash(pnpm check)",
+			"Bash(pnpm check *)",
+			"Bash(pnpm turbo run typecheck test lint --continue)",
+			"Bash(pnpm turbo run typecheck test lint --continue *)",
+			"Bash(pnpm turbo run build --filter=./packages/*)",
+			"Bash(pnpm turbo run build --filter=./packages/* *)",
+			"Bash(pnpm --filter vantage-desktop typecheck *)",
+			"Bash(pnpm --filter vantage-desktop test *)",
+			"Bash(pnpm --filter vantage-desktop lint *)",
+			"Bash(pnpm --filter vantage-desktop exec tsc --noEmit *)",
+			"Bash(pnpm --filter vantage-server typecheck *)",
+			"Bash(pnpm --filter vantage-server test *)",
+			"Bash(pnpm --filter vantage-server lint *)",
+			"Bash(pnpm --filter vantage-server exec tsc --noEmit *)",
+			"Bash(pnpm --filter vantage-relay typecheck *)",
+			"Bash(pnpm --filter vantage-relay test *)",
+			"Bash(pnpm --filter @vantage-cr/core typecheck *)",
+			"Bash(pnpm --filter @vantage-cr/core test *)",
+			"Bash(pnpm --filter @vantage-cr/core lint *)",
+			"Bash(pnpm --filter @vantage-cr/core exec tsc --noEmit *)",
+			"Bash(pnpm --filter @vantage-cr/protocol typecheck *)",
+			"Bash(pnpm --filter @vantage-cr/protocol test *)",
+			"Bash(pnpm --filter @vantage-cr/code-intel typecheck *)",
+			"Bash(pnpm --filter @vantage-cr/code-intel test *)",
+			"Bash(pnpm --filter @vantage-cr/ingest typecheck *)",
+			"Bash(pnpm --filter @vantage-cr/ingest test *)",
+			"Bash(pnpm --filter @vantage-cr/agent typecheck *)",
+			"Bash(pnpm --filter @vantage-cr/agent test *)",
+			"Bash(pnpm --filter @vantage-cr/storage typecheck *)",
+			"Bash(pnpm --filter @vantage-cr/storage test *)",
+			"Bash(pnpm --filter @vantage-cr/ui typecheck *)",
+			"Bash(pnpm --filter @vantage-cr/ui test *)"
+		]
+	},
+	"worktree": {
+		"symlinkDirectories": [
+			"node_modules",
+			"apps/desktop/node_modules",
+			"apps/relay/node_modules",
+			"apps/server/node_modules",
+			"packages/agent/node_modules",
+			"packages/code-intel/node_modules",
+			"packages/core/node_modules",
+			"packages/ingest/node_modules",
+			"packages/protocol/node_modules",
+			"packages/storage/node_modules",
+			"packages/ui/node_modules"
+		]
+	},
+	"hooks": {
+		"SessionStart": [
+			{
+				"matcher": "startup",
+				"hooks": [
+					{
+						"type": "command",
+						"command": ".claude/hooks/session-start.sh",
+						"timeout": 30
+					}
+				]
+			},
+			{
+				"matcher": "resume",
+				"hooks": [
+					{
+						"type": "command",
+						"command": ".claude/hooks/session-start.sh",
+						"timeout": 30
+					}
+				]
+			}
+		],
+		"PreToolUse": [
+			{
+				"matcher": "Write|Edit",
+				"hooks": [
+					{
+						"type": "command",
+						"command": ".claude/hooks/require-plan.sh",
+						"timeout": 15
+					}
+				]
+			}
+		],
+		"Stop": [
+			{
+				"hooks": [
+					{
+						"type": "command",
+						"command": "node .claude/hooks/stop-quality-gate-repo.mjs",
+						"timeout": 240
+					}
+				]
+			}
+		]
+	}
+}
