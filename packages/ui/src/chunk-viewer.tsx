@@ -18,16 +18,10 @@ import type { WorkspaceStore } from './workspace-store';
 /** Supplies file content for a path; the host implements it over HostAdapter. */
 export type SourceProvider = (path: string) => Promise<string>;
 
-/** The identifier under the cursor, for gd/gu symbol resolution. */
-export type CursorSymbol = {
-	name: string;
-	/** 1-based line of the cursor in the displayed file. */
-	line: number;
-};
-
 /** Imperative view queries the peek layer needs; provided via `handleRef`. */
 export type ChunkViewerHandle = {
-	symbolAtCursor(): CursorSymbol | undefined;
+	/** The identifier under the cursor, for gd/gu symbol resolution. */
+	symbolAtCursor(): string | undefined;
 };
 
 export type ChunkViewerProps = {
@@ -119,13 +113,11 @@ export function ChunkViewer({
 	);
 }
 
-function symbolAtCursor(view: EditorView): CursorSymbol | undefined {
-	const head = view.state.selection.main.head;
-	const word = view.state.wordAt(head);
+function symbolAtCursor(view: EditorView): string | undefined {
+	const word = view.state.wordAt(view.state.selection.main.head);
 	if (word === null) return undefined;
 	const name = view.state.sliceDoc(word.from, word.to);
-	if (name === '') return undefined;
-	return { name, line: view.state.doc.lineAt(head).number };
+	return name === '' ? undefined : name;
 }
 
 function emptyState(): EditorState {

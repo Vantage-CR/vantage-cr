@@ -73,11 +73,11 @@ function peekDefinitionAtCursor(
 	repoIndex: RepoIndex,
 	handle: ChunkViewerHandle | undefined,
 ): void {
-	const symbol = handle?.symbolAtCursor();
-	if (symbol === undefined) return;
+	const name = handle?.symbolAtCursor();
+	if (name === undefined) return;
 	// Name-based v1 resolution (locked): the first definition wins; the gu
 	// usages panel is the disambiguation surface when there are several.
-	const definition = repoIndex.resolveDefinition(symbol.name)[0];
+	const definition = repoIndex.resolveDefinition(name)[0];
 	if (definition === undefined) return;
 	store.getState().peekAt({
 		path: definition.path,
@@ -92,7 +92,7 @@ function openUsagesAtCursor(
 	store: WorkspaceStore,
 	handle: ChunkViewerHandle | undefined,
 ): void {
-	const symbol = handle?.symbolAtCursor();
-	if (symbol === undefined) return;
-	store.getState().openUsages(symbol.name);
+	const name = handle?.symbolAtCursor();
+	if (name === undefined) return;
+	store.getState().openUsages(name);
 }

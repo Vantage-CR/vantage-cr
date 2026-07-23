@@ -25,15 +25,25 @@ export function PeekPanel({
 }: PeekPanelProps): ReactElement | undefined {
 	const peek = useStore(store, (state) => state.peek);
 	const entry = currentPeek(peek);
-	const [source, setSource] = useState<string | undefined>(undefined);
+	const [source, setSource] = useState<
+		| { phase: 'loading' }
+		| { phase: 'failed' }
+		| { phase: 'ready'; text: string }
+	>({ phase: 'loading' });
 
 	useEffect(() => {
 		if (entry === undefined) return;
 		let cancelled = false;
-		setSource(undefined);
-		void loadSource(entry.path).then((loaded) => {
-			if (!cancelled) setSource(loaded);
-		});
+		setSource({ phase: 'loading' });
+		loadSource(entry.path)
+			.then((text) => {
+				if (!cancelled) setSource({ phase: 'ready', text });
+			})
+			.catch(() => {
+				// A rejecting provider (deleted file, IO error) must surface, not
+				// leave the panel on "Loading…" forever.
+				if (!cancelled) setSource({ phase: 'failed' });
+			});
 		return () => {
 			cancelled = true;
 		};
@@ -70,11 +80,15 @@ export function PeekPanel({
 					close
 				</button>
 			</div>
-			{source === undefined ? (
+			{source.phase === 'loading' ? (
 				<p style={{ padding: '0.5rem' }}>Loading {entry.path}…</p>
+			) : source.phase === 'failed' ? (
+				<p style={{ padding: '0.5rem' }} role="alert">
+					Could not load {entry.path}.
+				</p>
 			) : (
 				<PeekSource
-					source={source}
+					source={source.text}
 					start={entry.range.start}
 					end={entry.range.end}
 					contextLines={contextLines}

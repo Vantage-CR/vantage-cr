@@ -1,6 +1,6 @@
 import type { RepoIndex } from '@vantage-cr/code-intel';
 import type { CSSProperties, KeyboardEvent, ReactElement } from 'react';
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useStore } from 'zustand';
 import type { PeekEntry } from './peek-stack';
 import type { WorkspaceStore } from './workspace-store';
@@ -25,11 +25,22 @@ export function UsagesPanel({
 }: UsagesPanelProps): ReactElement | undefined {
 	const symbolName = useStore(store, (state) => state.usagesSymbol);
 	const listRef = useRef<HTMLDivElement | null>(null);
+	// Memoized on the symbol, not the store snapshot: unrelated CR events must
+	// not re-query the index on every render.
+	const results = useMemo(
+		() =>
+			symbolName === undefined
+				? undefined
+				: {
+						definitions: repoIndex.resolveDefinition(symbolName),
+						usages: repoIndex.findUsages(symbolName),
+					},
+		[symbolName, repoIndex],
+	);
 
-	if (symbolName === undefined) return undefined;
+	if (symbolName === undefined || results === undefined) return undefined;
 
-	const definitions = repoIndex.resolveDefinition(symbolName);
-	const usages = repoIndex.findUsages(symbolName);
+	const { definitions, usages } = results;
 
 	function peekTarget(entry: PeekEntry): void {
 		store.getState().peekAt(entry);

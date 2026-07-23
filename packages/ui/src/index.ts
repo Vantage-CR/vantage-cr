@@ -1,7 +1,6 @@
 export type {
 	ChunkViewerHandle,
 	ChunkViewerProps,
-	CursorSymbol,
 	SourceProvider,
 } from './chunk-viewer';
 export { ChunkViewer } from './chunk-viewer';

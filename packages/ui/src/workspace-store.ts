@@ -308,8 +308,13 @@ function countItemLines(
 	for (const region of regions) {
 		for (const range of region.ranges) {
 			for (let line = range.start; line <= range.end; line += 1) {
-				counts.total += 1;
 				const lineState = lineStates.get(`${region.path}:${line}`);
+				// The ledger's domain is changed lines only. A promoted
+				// out-of-diff item counts 0/0/0 here — its review progress lives
+				// in item.state alone, never in a line rollup the ledger cannot
+				// back.
+				if (lineState === undefined) continue;
+				counts.total += 1;
 				if (lineState === 'seen') counts.seen += 1;
 				if (lineState === 'reviewed') counts.reviewed += 1;
 			}
