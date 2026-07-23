@@ -39,6 +39,10 @@ export async function probeProvider(
 			model: model.value,
 			prompt: 'ping',
 			maxOutputTokens: 1,
+			// A probe is a diagnostic: report the first answer honestly and
+			// fast instead of hiding throttling behind the SDK's backoff loop —
+			// re-probing is the caller's explicit choice.
+			maxRetries: 0,
 		});
 	} catch (error) {
 		return err(classifyProbeError(error));
@@ -54,6 +58,11 @@ function classifyProbeError(error: unknown): ProviderError {
 		}
 		if (status === 404) {
 			return { code: 'unknown-model', message: error.message };
+		}
+		if (status === 429) {
+			// The credential and model DO work — surface throttling/quota as its
+			// own condition rather than a generic provider failure.
+			return { code: 'rate-limited', message: error.message };
 		}
 		return { code: 'provider-error', message: error.message };
 	}

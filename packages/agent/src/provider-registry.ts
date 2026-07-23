@@ -24,6 +24,8 @@ export type ProviderErrorCode =
 	| 'unauthorized'
 	/** The provider does not know the requested model (404). */
 	| 'unknown-model'
+	/** Key and model are fine, but the account is throttled/out of quota (429). */
+	| 'rate-limited'
 	/** The provider was unreachable (DNS, CORS, offline). */
 	| 'network'
 	/** Any other provider-side failure (rate limit, 5xx, malformed reply). */
@@ -102,19 +104,14 @@ function buildModel(
 				// opt-in header the API rejects browser-origin requests.
 				headers: { 'anthropic-dangerous-direct-browser-access': 'true' },
 			})(config.modelId);
-		case 'openai-compatible': {
-			// The schema guarantees baseUrl for this kind; re-checked because
-			// the type does not carry the refinement.
-			if (config.baseUrl === undefined) {
-				throw new Error('openai-compatible providers require a baseUrl');
-			}
+		case 'openai-compatible':
+			// The discriminated union types baseUrl as required for this kind.
 			return createOpenAICompatible({
 				name: config.id,
 				apiKey: key,
 				baseURL: config.baseUrl,
 				fetch: fetchImpl,
 			})(config.modelId);
-		}
 		case 'google':
 			return createGoogleGenerativeAI({
 				apiKey: key,

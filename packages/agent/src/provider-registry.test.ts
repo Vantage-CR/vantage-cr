@@ -246,7 +246,7 @@ describe('probe — classified expected failures, never throws', () => {
 		expect(calls).toEqual([]);
 	});
 
-	it('401 → unauthorized; 404 → unknown-model; unreachable → network', async () => {
+	it('401 → unauthorized; 404 → unknown-model; 429 → rate-limited; unreachable → network', async () => {
 		const secrets = makeSecrets();
 		const cases: readonly {
 			respond: FetchLike;
@@ -273,6 +273,17 @@ describe('probe — classified expected failures, never throws', () => {
 						404,
 					),
 				code: 'unknown-model',
+			},
+			{
+				respond: async () =>
+					jsonResponse(
+						{
+							type: 'error',
+							error: { type: 'rate_limit_error', message: 'slow down' },
+						},
+						429,
+					),
+				code: 'rate-limited',
 			},
 			{
 				respond: async () => {

@@ -6,6 +6,11 @@ import { z } from 'zod';
  * `providerKeySecretName(id)` and is resolved through the HostAdapter secrets
  * port at call time, so config files can sync freely without ever carrying a
  * credential.
+ *
+ * A discriminated union per kind so the per-kind invariants are compile
+ * errors, not runtime throws: openai-compatible REQUIRES a baseUrl (there is
+ * no default host — OpenRouter, Ollama, vLLM all differ), the others take it
+ * as an optional override.
  */
 
 export const PROVIDER_KINDS = [
@@ -16,27 +21,32 @@ export const PROVIDER_KINDS = [
 
 export type ProviderKind = (typeof PROVIDER_KINDS)[number];
 
-export const providerConfigSchema = z
-	.object({
-		/** Stable identifier; also keys the keychain entry. */
-		id: z.string().min(1),
-		kind: z.enum(PROVIDER_KINDS),
-		/** Human-readable name shown in the picker. */
-		label: z.string().min(1),
-		/** Model to use, in the provider's own naming. */
-		modelId: z.string().min(1),
-		/**
-		 * Endpoint base. Required for openai-compatible (there is no default
-		 * host: OpenRouter, Ollama, vLLM, … all differ); optional override for
-		 * the others.
-		 */
+const providerConfigBase = {
+	/** Stable identifier; also keys the keychain entry. */
+	id: z.string().min(1),
+	/** Human-readable name shown in the picker. */
+	label: z.string().min(1),
+	/** Model to use, in the provider's own naming. */
+	modelId: z.string().min(1),
+};
+
+export const providerConfigSchema = z.discriminatedUnion('kind', [
+	z.object({
+		...providerConfigBase,
+		kind: z.literal('anthropic'),
 		baseUrl: z.url().optional(),
-	})
-	.refine(
-		(config) =>
-			config.kind !== 'openai-compatible' || config.baseUrl !== undefined,
-		{ message: 'openai-compatible providers require a baseUrl' },
-	);
+	}),
+	z.object({
+		...providerConfigBase,
+		kind: z.literal('openai-compatible'),
+		baseUrl: z.url(),
+	}),
+	z.object({
+		...providerConfigBase,
+		kind: z.literal('google'),
+		baseUrl: z.url().optional(),
+	}),
+]);
 
 export type ProviderConfig = z.infer<typeof providerConfigSchema>;
 
