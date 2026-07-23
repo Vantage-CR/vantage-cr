@@ -7,7 +7,7 @@ import { ok } from '@vantage-cr/protocol';
 import { describe, expect, it } from 'vitest';
 import { probeProvider } from './probe';
 import type { ProviderConfig } from './provider-config';
-import { providerConfigSchema } from './provider-config';
+import { PROVIDER_KINDS, providerConfigSchema } from './provider-config';
 import type { FetchLike } from './provider-registry';
 import { createProviderRegistry } from './provider-registry';
 
@@ -151,6 +151,10 @@ describe('provider config schema', () => {
 		for (const config of [ANTHROPIC_CONFIG, OPENAI_CONFIG, GOOGLE_CONFIG]) {
 			expect(providerConfigSchema.safeParse(config).success).toBe(true);
 		}
+	});
+
+	it('PROVIDER_KINDS stays exhaustive over the schema union', () => {
+		expect(providerConfigSchema.options).toHaveLength(PROVIDER_KINDS.length);
 	});
 });
 

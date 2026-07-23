@@ -13,14 +13,6 @@ import { z } from 'zod';
  * as an optional override.
  */
 
-export const PROVIDER_KINDS = [
-	'anthropic',
-	'openai-compatible',
-	'google',
-] as const;
-
-export type ProviderKind = (typeof PROVIDER_KINDS)[number];
-
 const providerConfigBase = {
 	/** Stable identifier; also keys the keychain entry. */
 	id: z.string().min(1),
@@ -49,6 +41,20 @@ export const providerConfigSchema = z.discriminatedUnion('kind', [
 ]);
 
 export type ProviderConfig = z.infer<typeof providerConfigSchema>;
+
+/** Derived from the schema union, so it cannot drift from it. */
+export type ProviderKind = ProviderConfig['kind'];
+
+/**
+ * Every kind, for pickers/iteration. The `satisfies` locks each entry to the
+ * schema's union (a renamed or typo'd kind is a compile error); adding a new
+ * schema member without listing it here is caught by the exhaustiveness test.
+ */
+export const PROVIDER_KINDS = [
+	'anthropic',
+	'openai-compatible',
+	'google',
+] as const satisfies readonly ProviderKind[];
 
 /** The keychain entry name for a provider's API key. */
 export function providerKeySecretName(providerId: string): string {
