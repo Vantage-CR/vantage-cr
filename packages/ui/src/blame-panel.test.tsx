@@ -138,6 +138,26 @@ describe('BlamePanel', () => {
 		expect(state.events.at(-1)?.type).toBe('item-viewed');
 	});
 
+	it('a rejecting summary provider degrades to the honest empty slot', async () => {
+		const store = makeStore();
+		render(
+			<BlamePanel
+				store={store}
+				loadHistory={async () => ENTRIES}
+				loadSummary={async () => {
+					throw new Error('cache offline');
+				}}
+			/>,
+		);
+		act(() => {
+			store.getState().focusItem('a.ts#0');
+			store.getState().toggleBlame();
+		});
+		await waitFor(() => {
+			expect(screen.getAllByText('no summary yet')).toHaveLength(2);
+		});
+	});
+
 	it('surfaces a failing history provider', async () => {
 		const store = makeStore();
 		render(

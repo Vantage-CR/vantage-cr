@@ -206,6 +206,11 @@ export function createWorkspaceStore(input: WorkspaceInput): WorkspaceStore {
 				// A command racing a peek close deliberately no-ops (same policy
 				// as unfocused review commands).
 				if (entry === undefined) return;
+				// A ref-tagged (history) peek shows the piece AS OF a commit;
+				// promoting would review current-tree lines under historical
+				// provenance. The binding's `when` hides rr for these — this
+				// guard covers the race.
+				if (entry.ref !== undefined) return;
 				const itemId = promotedItemId(entry);
 				const existing = get().plan.items.find((item) => item.id === itemId);
 				if (existing !== undefined) {

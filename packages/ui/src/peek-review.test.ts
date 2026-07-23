@@ -105,6 +105,30 @@ describe('promoteCurrentPeek — the explicit "Review this"', () => {
 	});
 });
 
+describe('history peeks are not promotable', () => {
+	it('rr is absent for a ref-tagged peek and the store guards the race', () => {
+		const engine = createKeymapEngine(REVIEW_BINDINGS);
+		const store = makeStore();
+		store.getState().peekAt(entry({ ref: 'cafe123cafe123' }));
+
+		// Neither rr meaning is offered: promote is blocked for history peeks
+		// and start-review is blocked while any peek is active.
+		const keys = engine
+			.continuations(['r'], selectReviewContext(store.getState()))
+			.map((c) => c.key);
+		expect(keys).not.toContain('r');
+
+		// The race guard: a direct command no-ops rather than promoting
+		// current-tree lines under historical provenance.
+		const itemsBefore = store.getState().plan.items.length;
+		store.getState().promoteCurrentPeek();
+		expect(store.getState().plan.items).toHaveLength(itemsBefore);
+		expect(
+			store.getState().events.filter((e) => e.type === 'plan-mutated'),
+		).toEqual([]);
+	});
+});
+
 describe('rr disambiguation + peek navigation chords', () => {
 	it('rr means promote while peeking and start-review otherwise', () => {
 		const engine = createKeymapEngine(REVIEW_BINDINGS);
