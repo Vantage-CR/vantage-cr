@@ -1,6 +1,7 @@
 import { isTerminalState } from '@vantage-cr/core';
 import type { PlanItemState } from '@vantage-cr/protocol';
 import type { KeyBinding } from './keymap-engine';
+import { canPeekBack, canPeekForward, currentPeek } from './peek-stack';
 import type { WorkspaceState } from './workspace-store';
 
 /**
@@ -14,6 +15,10 @@ export type ReviewContext = {
 	hasFocus: boolean;
 	focusedState: PlanItemState | undefined;
 	hasOmitRecommendation: boolean;
+	/** A peek entry is on display; rr means "review this" instead of start. */
+	peekActive: boolean;
+	canPeekBack: boolean;
+	canPeekForward: boolean;
 };
 
 export const REVIEW_COMMANDS = {
@@ -21,6 +26,7 @@ export const REVIEW_COMMANDS = {
 	findUsages: 'peek.usages',
 	peekBack: 'peek.back',
 	peekForward: 'peek.forward',
+	promotePeek: 'review.promote-peek',
 	startReview: 'review.start',
 	approve: 'review.approve',
 	reject: 'review.reject',
@@ -56,10 +62,23 @@ export const REVIEW_BINDINGS: readonly KeyBinding<
 		label: 'find usages',
 	},
 	{
+		// The same chord, context-disambiguated: while a peek is on display rr
+		// is the explicit "Review this" promotion (ADR 0008); otherwise it
+		// starts review of the focused item. `when` guards are disjoint, so the
+		// engine only ever sees one of the two.
+		chord: ['r', 'r'],
+		command: REVIEW_COMMANDS.promotePeek,
+		label: 'review this (promote)',
+		when: (context) => context.peekActive,
+	},
+	{
 		chord: ['r', 'r'],
 		command: REVIEW_COMMANDS.startReview,
 		label: 'start review',
-		when: (context) => CAN_ACT(context) && context.focusedState !== 'in-review',
+		when: (context) =>
+			!context.peekActive &&
+			CAN_ACT(context) &&
+			context.focusedState !== 'in-review',
 	},
 	{
 		chord: ['r', 'a'],
@@ -87,11 +106,17 @@ export const REVIEW_BINDINGS: readonly KeyBinding<
 		command: REVIEW_COMMANDS.previousItem,
 		label: 'previous item',
 	},
-	{ chord: ['Ctrl-o'], command: REVIEW_COMMANDS.peekBack, label: 'peek back' },
+	{
+		chord: ['Ctrl-o'],
+		command: REVIEW_COMMANDS.peekBack,
+		label: 'peek back',
+		when: (context) => context.canPeekBack,
+	},
 	{
 		chord: ['Ctrl-i'],
 		command: REVIEW_COMMANDS.peekForward,
 		label: 'peek forward',
+		when: (context) => context.canPeekForward,
 	},
 	{
 		chord: ['Ctrl-w', 'h'],
@@ -126,6 +151,9 @@ export function selectReviewContext(state: WorkspaceState): ReviewContext {
 		hasFocus: focused !== undefined,
 		focusedState: focused?.state,
 		hasOmitRecommendation: focused?.omitRecommendation !== undefined,
+		peekActive: currentPeek(state.peek) !== undefined,
+		canPeekBack: canPeekBack(state.peek),
+		canPeekForward: canPeekForward(state.peek),
 	};
 	CONTEXT_CACHE.set(state, context);
 	return context;
