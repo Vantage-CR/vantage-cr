@@ -1,9 +1,15 @@
 import type { RepoIndex } from '@vantage-cr/code-intel';
 import type { ReactElement } from 'react';
 import { useCallback, useRef } from 'react';
+import { BlamePanel } from './blame-panel';
 import type { ChunkViewerHandle, SourceProvider } from './chunk-viewer';
 import { ChunkViewer } from './chunk-viewer';
 import { executeReviewCommand } from './execute-review-command';
+import type {
+	HistoricalSourceProvider,
+	HistoryProvider,
+	SummaryProvider,
+} from './history';
 import { PeekPanel } from './peek-panel';
 import type { ReviewCommand } from './review-bindings';
 import { UsagesPanel } from './usages-panel';
@@ -13,15 +19,22 @@ import { WorkspaceLayout } from './workspace-layout';
 import type { WorkspaceStore } from './workspace-store';
 
 /**
- * The composed review surface: layout + chunk viewer + peek/usages panels +
- * the chord keymap. Hosts supply the store, a source provider, and the repo
+ * The composed review surface: layout + chunk viewer + peek/usages/blame
+ * panels + the chord keymap. Hosts supply the store, providers, and the repo
  * index — everything else is wired here, so desktop and server shells stay
- * one-liner thin (ADR 0010).
+ * one-liner thin (ADR 0010). The history providers are optional: without
+ * loadHistory the blame panel (and its gb chord surface) simply never renders.
  */
 export type ReviewWorkspaceProps = {
 	store: WorkspaceStore;
 	loadSource: SourceProvider;
 	repoIndex: RepoIndex;
+	/** Per-piece commit history for the blame panel (gb). */
+	loadHistory?: HistoryProvider;
+	/** File content as of a commit, for history peeks. */
+	loadHistoricalSource?: HistoricalSourceProvider;
+	/** Cached commit summaries by content hash (slots stay empty without it). */
+	loadSummary?: SummaryProvider;
 	/** Which-key reveal delay; tests pass 0. */
 	whichKeyDelayMs?: number;
 };
@@ -30,6 +43,9 @@ export function ReviewWorkspace({
 	store,
 	loadSource,
 	repoIndex,
+	loadHistory,
+	loadHistoricalSource,
+	loadSummary,
 	whichKeyDelayMs,
 }: ReviewWorkspaceProps): ReactElement {
 	const handleRef = useRef<ChunkViewerHandle | undefined>(undefined);
@@ -54,8 +70,19 @@ export function ReviewWorkspace({
 				loadSource={loadSource}
 				handleRef={handleRef}
 			/>
-			<PeekPanel store={store} loadSource={loadSource} />
+			<PeekPanel
+				store={store}
+				loadSource={loadSource}
+				loadHistoricalSource={loadHistoricalSource}
+			/>
 			<UsagesPanel store={store} repoIndex={repoIndex} />
+			{loadHistory === undefined ? null : (
+				<BlamePanel
+					store={store}
+					loadHistory={loadHistory}
+					loadSummary={loadSummary}
+				/>
+			)}
 			<WhichKey
 				pending={pending}
 				delayMs={whichKeyDelayMs}

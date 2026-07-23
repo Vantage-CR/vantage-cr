@@ -53,6 +53,18 @@ function setup(): WorkspaceStore {
 			store={store}
 			loadSource={async (path) => SOURCES[path] ?? ''}
 			repoIndex={REPO_INDEX}
+			loadHistory={async () => [
+				{
+					hash: 'cafe123cafe123cafe123',
+					subject: 'wire helper into a',
+					author: 'ada',
+					authoredAt: '2026-07-10T10:00:00Z',
+					contentHash: 'hash-1',
+				},
+			]}
+			loadHistoricalSource={async (path, ref) =>
+				`// ${path} as of ${ref}\nhelperFn(); // old call\n`
+			}
 			whichKeyDelayMs={0}
 		/>,
 	);
@@ -159,5 +171,54 @@ describe('ReviewWorkspace — peek and usages, end to end', () => {
 				screen.getByRole('region', { name: 'Peek: helperFn' }),
 			).toBeTruthy();
 		});
+	});
+});
+
+describe('ReviewWorkspace — blame/history, end to end', () => {
+	it('acceptance: gb opens history; an entry opens a peek without losing the main flow', async () => {
+		const store = setup();
+		await focusChunkWithCursorOnHelperFn(store);
+
+		pressKey('g');
+		pressKey('b');
+		await waitFor(() => {
+			expect(screen.getByText('wire helper into a')).toBeTruthy();
+		});
+
+		fireEvent.click(screen.getByRole('button', { name: /wire helper into a/ }));
+		await waitFor(() => {
+			expect(screen.getByText('helperFn(); // old call')).toBeTruthy();
+		});
+		// Provenance: the peek is pinned to the commit, not the working tree
+		// (the short hash appears in both the blame row and the peek header).
+		expect(screen.getAllByText('cafe123').length).toBeGreaterThanOrEqual(2);
+		expect(screen.getByText('viewed — not reviewed')).toBeTruthy();
+
+		// The main flow is untouched: focus unchanged, chunk still loaded, and
+		// Ctrl-o returns without disturbing the blame panel.
+		expect(store.getState().focusedItemId).toBe('a.ts#0');
+		expect(screen.getByText('helperFn();')).toBeTruthy();
+		pressKey('o', { ctrlKey: true });
+		expect(screen.queryByText('helperFn(); // old call')).toBeNull();
+		expect(screen.getByText('wire helper into a')).toBeTruthy();
+	});
+
+	it('gb is hidden without focus and toggles the panel closed again', async () => {
+		const store = setup();
+
+		// No focus: the chord is absent — pressing it stays idle, no panel.
+		pressKey('g');
+		pressKey('b');
+		expect(store.getState().blameOpen).toBe(false);
+
+		await focusChunkWithCursorOnHelperFn(store);
+		pressKey('g');
+		pressKey('b');
+		await waitFor(() => {
+			expect(screen.getByText('wire helper into a')).toBeTruthy();
+		});
+		pressKey('g');
+		pressKey('b');
+		expect(screen.queryByText('wire helper into a')).toBeNull();
 	});
 });

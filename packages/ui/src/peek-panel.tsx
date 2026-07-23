@@ -2,6 +2,7 @@ import type { CSSProperties, ReactElement } from 'react';
 import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 import type { SourceProvider } from './chunk-viewer';
+import type { HistoricalSourceProvider } from './history';
 import { currentPeek } from './peek-stack';
 import type { WorkspaceStore } from './workspace-store';
 
@@ -9,11 +10,15 @@ import type { WorkspaceStore } from './workspace-store';
  * The peek surface (ADR 0008): a stacked read-only slice of the peeked
  * symbol's source. Peeking is viewed, never reviewed — the banner says so, and
  * the only way this content enters the review is the explicit "Review this"
- * promotion (rr, or the button for mouse parity).
+ * promotion (rr, or the button for mouse parity). Ref-tagged entries (history
+ * peeks) load through the historical provider and carry an "as of <commit>"
+ * provenance line.
  */
 export type PeekPanelProps = {
 	store: WorkspaceStore;
 	loadSource: SourceProvider;
+	/** Required to display ref-tagged (history) peeks; absent → honest error. */
+	loadHistoricalSource?: HistoricalSourceProvider;
 	/** Context lines rendered around the peeked range. */
 	contextLines?: number;
 };
@@ -21,6 +26,7 @@ export type PeekPanelProps = {
 export function PeekPanel({
 	store,
 	loadSource,
+	loadHistoricalSource,
 	contextLines = 3,
 }: PeekPanelProps): ReactElement | undefined {
 	const peek = useStore(store, (state) => state.peek);
@@ -33,9 +39,18 @@ export function PeekPanel({
 
 	useEffect(() => {
 		if (entry === undefined) return;
+		// A historical peek must show the file AS OF its commit — falling back
+		// to the working tree would silently show the wrong version, so a
+		// missing historical provider is a load failure, not a fallback.
+		const load =
+			entry.ref === undefined
+				? loadSource(entry.path)
+				: loadHistoricalSource === undefined
+					? Promise.reject(new Error('no historical source provider'))
+					: loadHistoricalSource(entry.path, entry.ref);
 		let cancelled = false;
 		setSource({ phase: 'loading' });
-		loadSource(entry.path)
+		load
 			.then((text) => {
 				if (!cancelled) setSource({ phase: 'ready', text });
 			})
@@ -47,7 +62,7 @@ export function PeekPanel({
 		return () => {
 			cancelled = true;
 		};
-	}, [entry, loadSource]);
+	}, [entry, loadSource, loadHistoricalSource]);
 
 	if (entry === undefined) return undefined;
 
@@ -59,6 +74,11 @@ export function PeekPanel({
 			<header style={HEADER_STYLE}>
 				<strong>{entry.symbolName}</strong>{' '}
 				<code style={{ opacity: 0.75 }}>{entry.path}</code>
+				{entry.ref === undefined ? null : (
+					<span style={{ opacity: 0.6 }}>
+						as of <code>{entry.ref.slice(0, 7)}</code>
+					</span>
+				)}
 				<span style={{ opacity: 0.6 }}> · {position}</span>
 				<span style={BANNER_STYLE}>viewed — not reviewed</span>
 			</header>

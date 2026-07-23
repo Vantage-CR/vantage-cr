@@ -12,8 +12,17 @@ export type PeekEntry = {
 	path: string;
 	symbolName: string;
 	range: LineRange;
-	/** Why this location was peeked — definition (gd) or a usage pick (gu). */
-	source: 'definition' | 'usage';
+	/**
+	 * Why this location was peeked — definition (gd), a usage pick (gu), or a
+	 * blame-panel history entry.
+	 */
+	source: 'definition' | 'usage' | 'history';
+	/**
+	 * Commit to load the source at (history peeks). Absent = working tree.
+	 * The range is the CURRENT piece range applied at the historical ref — a
+	 * documented v1 approximation; per-commit line tracking is host-side work.
+	 */
+	ref?: string;
 };
 
 export type PeekStack = {

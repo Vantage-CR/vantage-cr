@@ -1,5 +1,6 @@
 import { isTerminalState } from '@vantage-cr/core';
 import type { PlanItemState } from '@vantage-cr/protocol';
+import { selectBlameTarget } from './blame-panel';
 import type { KeyBinding } from './keymap-engine';
 import { canPeekBack, canPeekForward, currentPeek } from './peek-stack';
 import type { WorkspaceState } from './workspace-store';
@@ -17,8 +18,12 @@ export type ReviewContext = {
 	hasOmitRecommendation: boolean;
 	/** A peek entry is on display; rr means "review this" instead of start. */
 	peekActive: boolean;
+	/** Promotable = a working-tree peek; history (ref-tagged) peeks are not. */
+	canPromotePeek: boolean;
 	canPeekBack: boolean;
 	canPeekForward: boolean;
+	/** The focused item resolves to a blameable piece (path + span). */
+	canToggleBlame: boolean;
 };
 
 export const REVIEW_COMMANDS = {
@@ -26,6 +31,7 @@ export const REVIEW_COMMANDS = {
 	findUsages: 'peek.usages',
 	peekBack: 'peek.back',
 	peekForward: 'peek.forward',
+	toggleBlame: 'blame.toggle',
 	promotePeek: 'review.promote-peek',
 	startReview: 'review.start',
 	approve: 'review.approve',
@@ -62,6 +68,14 @@ export const REVIEW_BINDINGS: readonly KeyBinding<
 		label: 'find usages',
 	},
 	{
+		chord: ['g', 'b'],
+		command: REVIEW_COMMANDS.toggleBlame,
+		label: 'blame / history',
+		// History is per-piece: gated on an actual blameable target (not just
+		// focus) so the chord can never toggle an invisible panel.
+		when: (context) => context.canToggleBlame,
+	},
+	{
 		// The same chord, context-disambiguated: while a peek is on display rr
 		// is the explicit "Review this" promotion (ADR 0008); otherwise it
 		// starts review of the focused item. `when` guards are disjoint, so the
@@ -69,7 +83,7 @@ export const REVIEW_BINDINGS: readonly KeyBinding<
 		chord: ['r', 'r'],
 		command: REVIEW_COMMANDS.promotePeek,
 		label: 'review this (promote)',
-		when: (context) => context.peekActive,
+		when: (context) => context.canPromotePeek,
 	},
 	{
 		chord: ['r', 'r'],
@@ -147,13 +161,19 @@ export function selectReviewContext(state: WorkspaceState): ReviewContext {
 	const cached = CONTEXT_CACHE.get(state);
 	if (cached !== undefined) return cached;
 	const focused = state.plan.items.find((i) => i.id === state.focusedItemId);
+	const peeked = currentPeek(state.peek);
 	const context: ReviewContext = {
 		hasFocus: focused !== undefined,
 		focusedState: focused?.state,
 		hasOmitRecommendation: focused?.omitRecommendation !== undefined,
-		peekActive: currentPeek(state.peek) !== undefined,
+		peekActive: peeked !== undefined,
+		// A history peek shows the piece AS OF a commit; promoting it would
+		// silently review current-tree lines under historical provenance, so
+		// ref-tagged peeks are not promotable — the chord is absent, not greyed.
+		canPromotePeek: peeked !== undefined && peeked.ref === undefined,
 		canPeekBack: canPeekBack(state.peek),
 		canPeekForward: canPeekForward(state.peek),
+		canToggleBlame: selectBlameTarget(state) !== undefined,
 	};
 	CONTEXT_CACHE.set(state, context);
 	return context;
