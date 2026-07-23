@@ -1,0 +1,175 @@
+import type { CSSProperties, ReactElement } from 'react';
+import { useEffect, useState } from 'react';
+import { useStore } from 'zustand';
+import type { SourceProvider } from './chunk-viewer';
+import { currentPeek } from './peek-stack';
+import type { WorkspaceStore } from './workspace-store';
+
+/**
+ * The peek surface (ADR 0008): a stacked read-only slice of the peeked
+ * symbol's source. Peeking is viewed, never reviewed — the banner says so, and
+ * the only way this content enters the review is the explicit "Review this"
+ * promotion (rr, or the button for mouse parity).
+ */
+export type PeekPanelProps = {
+	store: WorkspaceStore;
+	loadSource: SourceProvider;
+	/** Context lines rendered around the peeked range. */
+	contextLines?: number;
+};
+
+export function PeekPanel({
+	store,
+	loadSource,
+	contextLines = 3,
+}: PeekPanelProps): ReactElement | undefined {
+	const peek = useStore(store, (state) => state.peek);
+	const entry = currentPeek(peek);
+	const [source, setSource] = useState<string | undefined>(undefined);
+
+	useEffect(() => {
+		if (entry === undefined) return;
+		let cancelled = false;
+		setSource(undefined);
+		void loadSource(entry.path).then((loaded) => {
+			if (!cancelled) setSource(loaded);
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [entry, loadSource]);
+
+	if (entry === undefined) return undefined;
+
+	const actions = store.getState();
+	const position = `${peek.index + 1} of ${peek.entries.length}`;
+
+	return (
+		<section aria-label={`Peek: ${entry.symbolName}`} style={PANEL_STYLE}>
+			<header style={HEADER_STYLE}>
+				<strong>{entry.symbolName}</strong>{' '}
+				<code style={{ opacity: 0.75 }}>{entry.path}</code>
+				<span style={{ opacity: 0.6 }}> · {position}</span>
+				<span style={BANNER_STYLE}>viewed — not reviewed</span>
+			</header>
+			<div style={TOOLBAR_STYLE}>
+				<button type="button" onClick={() => actions.peekBack()}>
+					back
+				</button>
+				<button
+					type="button"
+					disabled={peek.index >= peek.entries.length - 1}
+					onClick={() => actions.peekForward()}
+				>
+					forward
+				</button>
+				<button type="button" onClick={() => actions.promoteCurrentPeek()}>
+					review this
+				</button>
+				<button type="button" onClick={() => actions.closePeek()}>
+					close
+				</button>
+			</div>
+			{source === undefined ? (
+				<p style={{ padding: '0.5rem' }}>Loading {entry.path}…</p>
+			) : (
+				<PeekSource
+					source={source}
+					start={entry.range.start}
+					end={entry.range.end}
+					contextLines={contextLines}
+				/>
+			)}
+		</section>
+	);
+}
+
+type PeekSourceProps = {
+	source: string;
+	start: number;
+	end: number;
+	contextLines: number;
+};
+
+function PeekSource({
+	source,
+	start,
+	end,
+	contextLines,
+}: PeekSourceProps): ReactElement {
+	const lines = source.split('\n');
+	const firstLine = Math.max(1, start - contextLines);
+	const lastLine = Math.min(lines.length, end + contextLines);
+	const slice = lines.slice(firstLine - 1, lastLine);
+
+	return (
+		<pre style={SOURCE_STYLE}>
+			{slice.map((text, offset) => {
+				const line = firstLine + offset;
+				const isPeeked = line >= start && line <= end;
+				return (
+					<div
+						key={line}
+						data-line={line}
+						style={isPeeked ? PEEKED_LINE_STYLE : undefined}
+					>
+						<span style={LINE_NUMBER_STYLE}>{line}</span>
+						{text}
+					</div>
+				);
+			})}
+		</pre>
+	);
+}
+
+const PANEL_STYLE: CSSProperties = {
+	border: '1px solid #444',
+	borderRadius: 6,
+	marginTop: '0.75rem',
+	overflow: 'hidden',
+};
+
+const HEADER_STYLE: CSSProperties = {
+	display: 'flex',
+	alignItems: 'baseline',
+	gap: '0.5rem',
+	padding: '0.4rem 0.6rem',
+	borderBottom: '1px solid #333',
+};
+
+const BANNER_STYLE: CSSProperties = {
+	marginLeft: 'auto',
+	fontSize: '0.8rem',
+	padding: '0 0.4rem',
+	border: '1px solid #665',
+	borderRadius: 4,
+	opacity: 0.85,
+};
+
+const TOOLBAR_STYLE: CSSProperties = {
+	display: 'flex',
+	gap: '0.4rem',
+	padding: '0.3rem 0.6rem',
+	borderBottom: '1px solid #333',
+};
+
+const SOURCE_STYLE: CSSProperties = {
+	margin: 0,
+	padding: '0.4rem 0',
+	overflow: 'auto',
+	maxHeight: '16rem',
+	fontSize: '0.85rem',
+};
+
+const PEEKED_LINE_STYLE: CSSProperties = {
+	background: 'rgba(110, 140, 200, 0.18)',
+};
+
+const LINE_NUMBER_STYLE: CSSProperties = {
+	display: 'inline-block',
+	width: '3.2em',
+	paddingRight: '0.8em',
+	textAlign: 'right',
+	opacity: 0.5,
+	userSelect: 'none',
+};

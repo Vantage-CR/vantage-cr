@@ -1,4 +1,4 @@
-import type { PlanFile, PlanItem } from '@vantage-cr/protocol';
+import type { ChangedRegion, PlanFile, PlanItem } from '@vantage-cr/protocol';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { coveredLineSets, coversAtLeast } from './coverage';
@@ -161,6 +161,95 @@ describe('applyPlanMutation — reorder', () => {
 	});
 });
 
+describe('applyPlanMutation — add-item', () => {
+	it('appends the promoted item as pending', () => {
+		const plan = planWith([item({ id: 'i1' })]);
+		const result = applyPlanMutation(plan, {
+			kind: 'add-item',
+			item: {
+				id: 'helpers.ts#L10-20',
+				title: 'formatTotals (helpers.ts)',
+				regions: [{ path: 'helpers.ts', ranges: [{ start: 10, end: 20 }] }],
+			},
+		});
+		expect(result.ok).toBe(true);
+		if (result.ok) {
+			const added = result.value.items.at(-1);
+			expect(added).toMatchObject({
+				id: 'helpers.ts#L10-20',
+				state: 'pending',
+			});
+			expect(result.value.items).toHaveLength(2);
+			expect(plan.items).toHaveLength(1); // input untouched
+		}
+	});
+
+	it('rejects a duplicate item id', () => {
+		const plan = planWith([item({ id: 'i1' })]);
+		const result = applyPlanMutation(plan, {
+			kind: 'add-item',
+			item: {
+				id: 'i1',
+				title: 'clash',
+				regions: [{ path: 'x.ts', ranges: [{ start: 1, end: 1 }] }],
+			},
+		});
+		expect(result.ok).toBe(false);
+		if (!result.ok) expect(result.error.code).toBe('invalid-item');
+	});
+
+	const InvalidRegionCases: readonly {
+		label: string;
+		regions: ChangedRegion[];
+	}[] = [
+		{ label: 'no regions', regions: [] },
+		{ label: 'empty ranges', regions: [{ path: 'x.ts', ranges: [] }] },
+		{
+			label: 'blank path',
+			regions: [{ path: '  ', ranges: [{ start: 1, end: 1 }] }],
+		},
+		{
+			label: 'zero-based range',
+			regions: [{ path: 'x.ts', ranges: [{ start: 0, end: 1 }] }],
+		},
+		{
+			label: 'inverted range',
+			regions: [{ path: 'x.ts', ranges: [{ start: 5, end: 2 }] }],
+		},
+		{
+			label: 'fractional range',
+			regions: [{ path: 'x.ts', ranges: [{ start: 1.5, end: 3 }] }],
+		},
+	];
+	for (const { label, regions } of InvalidRegionCases) {
+		it(`rejects invalid regions: ${label}`, () => {
+			const plan = planWith([item({ id: 'i1' })]);
+			const result = applyPlanMutation(plan, {
+				kind: 'add-item',
+				item: { id: 'fresh', title: 't', regions },
+			});
+			expect(result.ok).toBe(false);
+			if (!result.ok) expect(result.error.code).toBe('invalid-item');
+		});
+	}
+
+	it('throws on a blank id or title — caller contract, not domain rejection', () => {
+		const plan = planWith([item({ id: 'i1' })]);
+		expect(() =>
+			applyPlanMutation(plan, {
+				kind: 'add-item',
+				item: { id: ' ', title: 't', regions: [] },
+			}),
+		).toThrow('item id is required');
+		expect(() =>
+			applyPlanMutation(plan, {
+				kind: 'add-item',
+				item: { id: 'fresh', title: '', regions: [] },
+			}),
+		).toThrow('item title is required');
+	});
+});
+
 describe('applyPlanMutation — coverage safety property', () => {
 	const itemArb: fc.Arbitrary<PlanItem> = fc
 		.record({
@@ -219,6 +308,24 @@ describe('applyPlanMutation — coverage safety property', () => {
 				orderedItemIds: ns.map((n) => `i${n}`),
 			}),
 		),
+		fc
+			.record({
+				n: fc.integer({ min: 0, max: 9 }),
+				start: fc.integer({ min: 1, max: 40 }),
+				len: fc.integer({ min: 0, max: 5 }),
+			})
+			.map(
+				({ n, start, len }): PlanMutation => ({
+					kind: 'add-item',
+					item: {
+						id: `added-${n}`,
+						title: `promoted ${n}`,
+						regions: [
+							{ path: `p${n}.ts`, ranges: [{ start, end: start + len }] },
+						],
+					},
+				}),
+			),
 	);
 
 	it('no accepted mutation sequence ever shrinks the covered line set', () => {

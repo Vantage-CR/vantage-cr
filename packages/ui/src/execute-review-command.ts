@@ -2,9 +2,10 @@ import { REVIEW_COMMANDS, type ReviewCommand } from './review-bindings';
 import type { WorkspaceStore } from './workspace-store';
 
 /**
- * Routes fired keymap commands to their effects: review actions go to the
- * store; navigation walks the plan order; peek and panel commands go to
- * injected handlers (their surfaces arrive with #15/#16 — defaults no-op).
+ * Routes fired keymap commands to their effects: review actions, peek
+ * navigation, and promotion go to the store; symbol resolution (gd/gu) and
+ * panel moves go to injected handlers — those need the cursor and the code
+ * index, which live outside the store (defaults no-op).
  *
  * Focus is re-read live at execution: a keypress racing a focus change
  * deliberately no-ops rather than throwing into the key handler — the
@@ -12,10 +13,10 @@ import type { WorkspaceStore } from './workspace-store';
  */
 
 export type CommandHandlers = {
+	/** Resolves the symbol at the cursor and opens the peek surface. */
 	onPeekDefinition?: () => void;
+	/** Resolves the symbol at the cursor and opens the usages panel. */
 	onFindUsages?: () => void;
-	onPeekBack?: () => void;
-	onPeekForward?: () => void;
 	onPanelMove?: (direction: 'left' | 'down' | 'up' | 'right') => void;
 };
 
@@ -59,10 +60,15 @@ export function executeReviewCommand(
 			handlers.onFindUsages?.();
 			return;
 		case REVIEW_COMMANDS.peekBack:
-			handlers.onPeekBack?.();
+			state.peekBack();
 			return;
 		case REVIEW_COMMANDS.peekForward:
-			handlers.onPeekForward?.();
+			state.peekForward();
+			return;
+		case REVIEW_COMMANDS.promotePeek:
+			// No-ops when the peek closed under the keypress — same race policy
+			// as the focused-item guards above.
+			state.promoteCurrentPeek();
 			return;
 		case REVIEW_COMMANDS.panelLeft:
 			handlers.onPanelMove?.('left');
