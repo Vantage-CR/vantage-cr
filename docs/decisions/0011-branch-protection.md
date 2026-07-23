@@ -47,8 +47,9 @@ the alternative, deferred as not worth it for an individual-first project that g
 ## Consequences
 
 Required approvals stay at 0 until the project has more than one maintainer — revisit alongside
-the trusted-reviewers open question (concept §9) and CODEOWNERS. Because `ci` is a required
-check, renaming the CI job means updating both the workflow and the script's `REQUIRED_CHECKS`.
+the trusted-reviewers open question (concept §9) and CODEOWNERS. Because `ci` and `cla` are
+required checks matched by job name, renaming either job means updating both the workflow and
+the script's `REQUIRED_CHECKS` — a rename without that update silently breaks the merge gate.
 Required contexts are matched by name only, not pinned to an `integration_id`: pinning the
 wrong integration would make a required check permanently unsatisfiable — name-only matching is
 the deliberate trade-off for a repo with no third-party status-writing integrations installed.
