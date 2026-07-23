@@ -33,7 +33,8 @@ export const providerConfigSchema = z
 		baseUrl: z.url().optional(),
 	})
 	.refine(
-		(config) => config.kind !== 'openai-compatible' || config.baseUrl !== undefined,
+		(config) =>
+			config.kind !== 'openai-compatible' || config.baseUrl !== undefined,
 		{ message: 'openai-compatible providers require a baseUrl' },
 	);
 

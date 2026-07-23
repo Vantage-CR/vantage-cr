@@ -194,9 +194,9 @@ describe('probe — the key reaches the provider directly', () => {
 		// Direct to the provider host — no proxy in between (ADR 0003).
 		expect(request?.url).toBe('https://api.anthropic.com/v1/messages');
 		expect(request?.headers['x-api-key']).toBe('sk-test');
-		expect(
-			request?.headers['anthropic-dangerous-direct-browser-access'],
-		).toBe('true');
+		expect(request?.headers['anthropic-dangerous-direct-browser-access']).toBe(
+			'true',
+		);
 	});
 
 	it('openai-compatible: bearer auth against the configured base URL', async () => {
@@ -251,7 +251,10 @@ describe('probe — classified expected failures, never throws', () => {
 			{
 				respond: async () =>
 					jsonResponse(
-						{ type: 'error', error: { type: 'authentication_error', message: 'bad key' } },
+						{
+							type: 'error',
+							error: { type: 'authentication_error', message: 'bad key' },
+						},
 						401,
 					),
 				code: 'unauthorized',
@@ -259,7 +262,10 @@ describe('probe — classified expected failures, never throws', () => {
 			{
 				respond: async () =>
 					jsonResponse(
-						{ type: 'error', error: { type: 'not_found_error', message: 'no model' } },
+						{
+							type: 'error',
+							error: { type: 'not_found_error', message: 'no model' },
+						},
 						404,
 					),
 				code: 'unknown-model',
