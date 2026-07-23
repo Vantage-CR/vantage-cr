@@ -15,9 +15,10 @@ Protect `main` with a rule codified as an idempotent script
 - A pull request is required before merging; **0 required approvals**. The project is
   individual-first, so the merge gate is CI plus the independent code-reviewer pass, not human
   sign-off. A required human approval would deadlock a solo maintainer.
-- The `ci` and `license/cla` status checks must pass — `license/cla` is the CLA gate (issue #1),
-  which only blocks a non-signer's PR if it is a *required* check. It posts only once CLA is
-  enabled, so the script is run after CLA setup (public-flip checklist).
+- The `ci` and `cla` checks must pass — `cla` is the CLA workflow's job check (issue #1; the
+  contributor-assistant action surfaces as the job named `cla`, not as a `license/cla` commit
+  status), which only blocks a non-signer's PR if it is a *required* check. It runs only once
+  CLA is enabled, so the script is run after CLA setup (public-flip checklist).
 - No bypass for anyone: the ruleset is `enforcement: active` with an empty `bypass_actors` list
   (the rulesets-API equivalent of classic protection's `enforce_admins`), so direct pushes to
   `main` are rejected for everyone, honouring the lifecycle's "never commit directly to main"
@@ -48,7 +49,6 @@ the alternative, deferred as not worth it for an individual-first project that g
 Required approvals stay at 0 until the project has more than one maintainer — revisit alongside
 the trusted-reviewers open question (concept §9) and CODEOWNERS. Because `ci` is a required
 check, renaming the CI job means updating both the workflow and the script's `REQUIRED_CHECKS`.
-Required contexts are matched by name only, not pinned to an `integration_id`: `license/cla` is
-a commit *status* posted with the workflow's `GITHUB_TOKEN`, and pinning the wrong integration
-would make the required check permanently unsatisfiable — name-only matching is the deliberate
-trade-off for a repo with no third-party status-writing integrations installed.
+Required contexts are matched by name only, not pinned to an `integration_id`: pinning the
+wrong integration would make a required check permanently unsatisfiable — name-only matching is
+the deliberate trade-off for a repo with no third-party status-writing integrations installed.

@@ -18,11 +18,14 @@
 set -euo pipefail
 
 RULESET_NAME="protect-main"
-# Required status checks. `license/cla` is posted by the CLA workflow (issue #1)
-# and must be a required check for a non-signer's PR to actually be blocked; it
-# only posts once CLA_SIGNATURES_TOKEN is set, so run this after CLA setup (see
-# the public-flip checklist).
-REQUIRED_CHECKS=("ci" "license/cla")
+# Required status checks. `cla` is the CLA workflow's job check (issue #1) —
+# the contributor-assistant *action* surfaces as the workflow job named `cla`,
+# not as a `license/cla` commit status (that context belongs to the hosted CLA
+# assistant, which this repo does not use). It must be a required check for a
+# non-signer's PR to actually be blocked; it only runs once
+# CLA_SIGNATURES_TOKEN is set, so run this after CLA setup (see the
+# public-flip checklist).
+REQUIRED_CHECKS=("ci" "cla")
 
 SLUG="$(gh repo view --json nameWithOwner --jq '.nameWithOwner')"
 if [ -z "$SLUG" ]; then
