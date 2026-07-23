@@ -51,7 +51,10 @@ jobs:
           path-to-signatures: 'signatures/version1/cla.json'
           path-to-document: 'https://github.com/vantage-cr/vantage-cr/blob/main/CLA.md'
           branch: 'cla-signatures'
-          allowlist: '*[bot]'
+          # The repo owner is exempt: the CLA assigns rights to their own
+          # org, so a self-signature is legally moot — and without the
+          # exemption every maintainer PR fails the check on its own commits.
+          allowlist: 'Eiluviann,*[bot]'
           custom-notsigned-prcomment: 'Thanks for your contribution. Before it can be merged, please sign the [Contributor License Agreement](https://github.com/vantage-cr/vantage-cr/blob/main/CLA.md) by posting a comment containing exactly: `I have read the CLA Document and I hereby sign the CLA`'
           custom-pr-sign-comment: 'I have read the CLA Document and I hereby sign the CLA'
           custom-allsigned-prcomment: 'All contributors have signed the CLA. ✍️'
