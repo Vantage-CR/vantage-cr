@@ -1,3 +1,7 @@
+/**
+ * biome-ignore-all lint/style/useNamingConvention: fixtures mirror provider
+ * wire formats (snake_case fields), which are not ours to rename.
+ */
 import type { SecretsPort } from '@vantage-cr/protocol';
 import { ok } from '@vantage-cr/protocol';
 import { describe, expect, it } from 'vitest';
