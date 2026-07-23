@@ -8,8 +8,9 @@ lives in [docs/concept-map.md](docs/concept-map.md).
 ## Phase 0 — Foundation & governance *(concept §2.1)*
 
 GitHub org + private repo + worktree container; issue-first work tracking (this system);
-monorepo scaffold; CI (typecheck/test/biome + work gates); AGPL `LICENSE-AGPL` (+ root `LICENSE` overview) + `ee/LICENSE` +
-CLA wired **before the repo goes public**; `docs/concept-map.md` + seed ADRs; `packages/protocol`
+monorepo scaffold; CI (typecheck/test/biome + work gates); AGPL `LICENSE-AGPL` (+ root
+`LICENSE` overview) + `ee/LICENSE` + CLA wired **before the repo goes public**;
+`docs/concept-map.md` + seed ADRs; `packages/protocol`
 with `HostAdapter`/`ReviewSessionApi` and the workspace file-format spec; `packages/core` trust
 anchor started (coverage invariant + property tests).
 

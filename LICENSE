@@ -12,9 +12,10 @@ different licenses — which one applies depends on where a file lives:
    `ee/LICENSE`. These are additive, organization-only modules; the AGPL
    part of the project never depends on them.
 
-In addition, a separate commercial license for the whole product is offered
-to organizations alongside the AGPL, per seat — see
-`docs/decisions/0002-dual-licensing.md` for the licensing model.
+In addition, the project plans to offer organizations a separate per-seat
+commercial license for the whole product alongside the AGPL — see
+`docs/decisions/0002-dual-licensing.md` for the licensing model. Until such
+a license is executed with you, only the two licenses above apply.
 
 Contributions to this repository are accepted under the Contributor License
 Agreement in `CLA.md`.
