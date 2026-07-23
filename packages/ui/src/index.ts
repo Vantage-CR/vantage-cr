@@ -1,3 +1,5 @@
+export type { BlamePanelProps } from './blame-panel';
+export { BlamePanel, selectBlameTarget } from './blame-panel';
 export type {
 	ChunkViewerHandle,
 	ChunkViewerProps,
@@ -17,6 +19,12 @@ export type { CommandHandlers } from './execute-review-command';
 export { executeReviewCommand } from './execute-review-command';
 export type { FocusedChunk } from './focused-chunk';
 export { selectFocusedChunk } from './focused-chunk';
+export type {
+	HistoricalSourceProvider,
+	HistoryEntry,
+	HistoryProvider,
+	SummaryProvider,
+} from './history';
 export type {
 	Continuation,
 	KeyBinding,

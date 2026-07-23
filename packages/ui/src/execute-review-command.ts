@@ -70,6 +70,9 @@ export function executeReviewCommand(
 			// as the focused-item guards above.
 			state.promoteCurrentPeek();
 			return;
+		case REVIEW_COMMANDS.toggleBlame:
+			state.toggleBlame();
+			return;
 		case REVIEW_COMMANDS.panelLeft:
 			handlers.onPanelMove?.('left');
 			return;

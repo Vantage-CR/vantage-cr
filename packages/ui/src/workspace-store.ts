@@ -71,6 +71,12 @@ export type WorkspaceState = {
 	promoteCurrentPeek(): void;
 	openUsages(symbolName: string): void;
 	closeUsages(): void;
+	/**
+	 * The blame/history panel toggle. Ephemeral and eventless: history is
+	 * commit metadata, not diff content — viewing it never touches the ledger.
+	 */
+	blameOpen: boolean;
+	toggleBlame(): void;
 };
 
 export type WorkspaceStore = StoreApi<WorkspaceState>;
@@ -230,6 +236,10 @@ export function createWorkspaceStore(input: WorkspaceInput): WorkspaceStore {
 				);
 				get().startReview(itemId);
 				set({ peek: { entries: get().peek.entries, index: -1 } });
+			},
+			blameOpen: false,
+			toggleBlame() {
+				set({ blameOpen: !get().blameOpen });
 			},
 			openUsages(symbolName) {
 				if (symbolName.trim() === '')

@@ -26,6 +26,7 @@ export const REVIEW_COMMANDS = {
 	findUsages: 'peek.usages',
 	peekBack: 'peek.back',
 	peekForward: 'peek.forward',
+	toggleBlame: 'blame.toggle',
 	promotePeek: 'review.promote-peek',
 	startReview: 'review.start',
 	approve: 'review.approve',
@@ -60,6 +61,14 @@ export const REVIEW_BINDINGS: readonly KeyBinding<
 		chord: ['g', 'u'],
 		command: REVIEW_COMMANDS.findUsages,
 		label: 'find usages',
+	},
+	{
+		chord: ['g', 'b'],
+		command: REVIEW_COMMANDS.toggleBlame,
+		label: 'blame / history',
+		// History is per-piece: without a focused item there is nothing to
+		// trace, so the chord is absent rather than greyed.
+		when: (context) => context.hasFocus,
 	},
 	{
 		// The same chord, context-disambiguated: while a peek is on display rr
