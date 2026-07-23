@@ -6,7 +6,8 @@ the single gate. Work top to bottom — each step is verifiable.
 
 ## 1. Licensing & contribution terms
 
-- [ ] AGPL-3.0 [`LICENSE`](../LICENSE) present at repo root.
+- [ ] Licensing overview [`LICENSE`](../LICENSE) + AGPL-3.0 text [`LICENSE-AGPL`](../LICENSE-AGPL)
+      present at repo root (the overview keeps GitHub's badge at "View license", not bare AGPL).
 - [ ] Commercial [`ee/LICENSE`](../ee/LICENSE) present; nothing outside `ee/` depends on `ee/`.
 - [ ] [`CLA.md`](../CLA.md) present and current.
 - [ ] [`README`](../README.md) states the dual license and links the CLA.
