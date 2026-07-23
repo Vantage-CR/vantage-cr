@@ -1,0 +1,25 @@
+{
+	"$schema": "../gen/schemas/desktop-schema.json",
+	"identifier": "default",
+	"description": "Main-window capabilities: app-data fs scope, allow-listed git, keyring commands.",
+	"windows": ["main"],
+	"permissions": [
+		"core:default",
+		"fs:allow-read-text-file",
+		"fs:allow-write-text-file",
+		"fs:allow-read-dir",
+		"fs:allow-exists",
+		"fs:allow-mkdir",
+		"fs:scope-appdata-recursive",
+		{
+			"identifier": "shell:allow-execute",
+			"allow": [
+				{
+					"name": "git",
+					"cmd": "git",
+					"args": true
+				}
+			]
+		}
+	]
+}

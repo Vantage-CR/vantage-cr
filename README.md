@@ -18,7 +18,11 @@ Pre-alpha — Phase 0 (foundation) of the [roadmap](ROADMAP.md). Nothing runnabl
 
 All work is tracked as GitHub Issues and driven through the `pnpm run work` CLI — see
 [`AGENTS.md`](AGENTS.md) for the full lifecycle (it applies to humans and AI agents alike).
-External contributions require the [CLA](CLA.md).
+External contributions require signing the [CLA](CLA.md) (enforced by the
+[`CLA` workflow](.github/workflows/cla.yml) once the repo is public).
+
+The repo is private during early development; the steps to take it public are the
+[public-flip checklist](docs/public-flip-checklist.md).
 
 ## License
 

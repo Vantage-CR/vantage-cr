@@ -12,11 +12,16 @@
 		"test": "turbo run test",
 		"check": "turbo run typecheck test && biome check packages apps scripts",
 		"work": "tsx scripts/work-issues.ts",
+		"acceptance": "tsx scripts/phase1-acceptance.ts",
 		"test:scripts": "vitest run --config vitest.config.scripts.ts",
 		"typecheck:scripts": "tsc --noEmit"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.5.0",
+		"@vantage-cr/code-intel": "workspace:*",
+		"@vantage-cr/core": "workspace:*",
+		"@vantage-cr/ingest": "workspace:*",
+		"@vantage-cr/protocol": "workspace:*",
 		"@types/node": "^22.10.5",
 		"tsx": "^4.19.2",
 		"turbo": "^2.3.3",

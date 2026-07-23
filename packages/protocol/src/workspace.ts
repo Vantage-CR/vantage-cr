@@ -42,9 +42,21 @@ export const planItemStateSchema = z.enum([
 	'excluded',
 ]);
 
+/**
+ * Reasons are meaningful text, not whitespace: the schema gate that admits
+ * agent proposals must be at least as strict as the deterministic core it
+ * feeds (exclude() rejects blank reasons).
+ */
+const nonBlankString = z
+	.string()
+	.min(1)
+	.refine((value) => value.trim().length > 0, {
+		message: 'must not be blank',
+	});
+
 /** An agent-proposed "safe to omit" tag. Advisory until a human actions it. */
 export const omitRecommendationSchema = z.object({
-	reason: z.string().min(1),
+	reason: nonBlankString,
 });
 
 export const planItemSchema = z
@@ -56,7 +68,7 @@ export const planItemSchema = z
 		state: planItemStateSchema,
 		omitRecommendation: omitRecommendationSchema.optional(),
 		/** Required when state is 'excluded' — exclusions carry a logged reason. */
-		exclusionReason: z.string().min(1).optional(),
+		exclusionReason: nonBlankString.optional(),
 	})
 	.refine(
 		(item) => item.state !== 'excluded' || item.exclusionReason !== undefined,
@@ -75,19 +87,29 @@ export const sequencingStrategySchema = z.enum([
 	'bottom-up',
 ]);
 
-export const planFileSchema = z.object({
-	version: z.literal(1),
-	strategy: z.object({
-		grouping: groupingStrategySchema,
-		sequencing: sequencingStrategySchema,
-		/** Free-text preference layer — shapes walk order, never coverage. */
-		instructions: z.string().optional(),
-	}),
-	/** Rationale distilled from the setup chat before it closed. */
-	rationale: z.string(),
-	/** Walk order = array order. */
-	items: z.array(planItemSchema),
-});
+export const planFileSchema = z
+	.object({
+		version: z.literal(1),
+		strategy: z.object({
+			grouping: groupingStrategySchema,
+			sequencing: sequencingStrategySchema,
+			/** Free-text preference layer — shapes walk order, never coverage. */
+			instructions: z.string().optional(),
+		}),
+		/** Rationale distilled from the setup chat before it closed. */
+		rationale: z.string(),
+		/** Walk order = array order. */
+		items: z.array(planItemSchema),
+	})
+	// Item ids are the identity events and coverage lookups key on; duplicates
+	// would silently collapse one item into another.
+	.refine(
+		(plan) =>
+			new Set(plan.items.map((item) => item.id)).size === plan.items.length,
+		{
+			message: 'plan item ids must be unique',
+		},
+	);
 
 /** Line-level file-audit ledger states (concept §8, layer 1). */
 export const lineCoverageStateSchema = z.enum([
@@ -144,7 +166,7 @@ export const crEventSchema = z.discriminatedUnion('type', [
 		...crEventBase,
 		type: z.literal('item-excluded'),
 		itemId: z.string().min(1),
-		reason: z.string().min(1),
+		reason: nonBlankString,
 	}),
 	z.object({
 		...crEventBase,

@@ -1,0 +1,57 @@
+name: CLA
+
+# Requires external contributors to sign the CLA (CLA.md) before their PRs can
+# be merged, per ADR 0002. Signatures are recorded on a dedicated
+# `cla-signatures` branch. Self-guarding: the action runs only once the
+# maintainer has added the CLA_SIGNATURES_TOKEN secret, so the workflow is a
+# clean no-op until CLA enforcement is deliberately switched on at the
+# public-flip (see docs/public-flip-checklist.md).
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_target:
+    types: [opened, closed, synchronize]
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+  statuses: write
+
+jobs:
+  cla:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Detect CLA token
+        id: guard
+        env:
+          CLA_SIGNATURES_TOKEN: ${{ secrets.CLA_SIGNATURES_TOKEN }}
+        run: |
+          if [ -n "$CLA_SIGNATURES_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::CLA_SIGNATURES_TOKEN not set — CLA enforcement is inactive. See docs/public-flip-checklist.md."
+          fi
+      - name: CLA Assistant
+        if: >-
+          steps.guard.outputs.enabled == 'true' &&
+          (github.event.comment.body == 'recheck' ||
+           github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA' ||
+           github.event_name == 'pull_request_target')
+        # Pinned to the v2.6.1 commit SHA (not the mutable tag): this runs in
+        # pull_request_target context with write tokens + the signatures PAT, so
+        # a moved tag must never be able to swap in different code.
+        uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PERSONAL_ACCESS_TOKEN: ${{ secrets.CLA_SIGNATURES_TOKEN }}
+        with:
+          path-to-signatures: 'signatures/version1/cla.json'
+          path-to-document: 'https://github.com/vantage-cr/vantage-cr/blob/main/CLA.md'
+          branch: 'cla-signatures'
+          allowlist: '*[bot]'
+          custom-notsigned-prcomment: 'Thanks for your contribution. Before it can be merged, please sign the [Contributor License Agreement](https://github.com/vantage-cr/vantage-cr/blob/main/CLA.md) by posting a comment containing exactly: `I have read the CLA Document and I hereby sign the CLA`'
+          custom-pr-sign-comment: 'I have read the CLA Document and I hereby sign the CLA'
+          custom-allsigned-prcomment: 'All contributors have signed the CLA. ✍️'
