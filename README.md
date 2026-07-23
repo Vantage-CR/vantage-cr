@@ -26,8 +26,11 @@ The repo is private during early development; the steps to take it public are th
 
 ## License
 
-- Everything outside `ee/`: [GNU AGPL-3.0-or-later](LICENSE) — free for individuals and OSS
-  use, full feature set, nothing paywalled.
+- Everything outside `ee/`: [GNU AGPL-3.0-or-later](LICENSE-AGPL) — free for individuals and
+  OSS use, full feature set, nothing paywalled.
 - `ee/`: [commercial license](ee/LICENSE) for organization-only additive modules.
+- The root [`LICENSE`](LICENSE) file is a licensing overview, not a single license — GitHub
+  deliberately shows "View license" instead of a bare AGPL badge so the dual model is not
+  misread at a glance.
 - True dual licensing: a separate commercial license for organizational use is offered
   alongside the AGPL, per-seat. See [`docs/decisions/0002-dual-licensing.md`](docs/decisions/0002-dual-licensing.md).
