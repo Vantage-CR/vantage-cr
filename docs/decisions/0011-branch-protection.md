@@ -18,9 +18,12 @@ Protect `main` with a rule codified as an idempotent script
 - The `ci` and `license/cla` status checks must pass — `license/cla` is the CLA gate (issue #1),
   which only blocks a non-signer's PR if it is a *required* check. It posts only once CLA is
   enabled, so the script is run after CLA setup (public-flip checklist).
-- `enforce_admins: true` — direct pushes to `main` are rejected for everyone, honouring the
-  lifecycle's "never commit directly to main" literally. Admins still merge PRs that meet the
-  requirements; they just cannot bypass them.
+- No bypass for anyone: the ruleset is `enforcement: active` with an empty `bypass_actors` list
+  (the rulesets-API equivalent of classic protection's `enforce_admins`), so direct pushes to
+  `main` are rejected for everyone, honouring the lifecycle's "never commit directly to main"
+  literally. Admins still merge PRs that meet the requirements; they just cannot bypass them —
+  though any repo admin can inherently edit or delete the ruleset itself (a GitHub limitation,
+  mitigated only by the script being the reviewable source of truth).
 - `required_linear_history: true` — consistent with squash-only merges; no force pushes, no
   branch deletion.
 
@@ -44,4 +47,8 @@ the alternative, deferred as not worth it for an individual-first project that g
 
 Required approvals stay at 0 until the project has more than one maintainer — revisit alongside
 the trusted-reviewers open question (concept §9) and CODEOWNERS. Because `ci` is a required
-check, renaming the CI job means updating both the workflow and the script's `CI_CONTEXT`.
+check, renaming the CI job means updating both the workflow and the script's `REQUIRED_CHECKS`.
+Required contexts are matched by name only, not pinned to an `integration_id`: `license/cla` is
+a commit *status* posted with the workflow's `GITHUB_TOKEN`, and pinning the wrong integration
+would make the required check permanently unsatisfiable — name-only matching is the deliberate
+trade-off for a repo with no third-party status-writing integrations installed.

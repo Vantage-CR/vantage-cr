@@ -63,7 +63,21 @@ BODY="$(cat <<JSON
 JSON
 )"
 
-EXISTING_ID="$(gh api "repos/$SLUG/rulesets" --jq ".[] | select(.name==\"$RULESET_NAME\") | .id" 2>/dev/null || true)"
+# Existence probe. This must hard-fail on a failed GET: swallowing the error
+# would route to the create branch and silently duplicate the ruleset (GitHub
+# does not enforce unique ruleset names), wedging every later run.
+EXISTING_IDS="$(gh api --paginate "repos/$SLUG/rulesets" --jq ".[] | select(.name==\"$RULESET_NAME\") | .id")"
+
+MATCH_COUNT=0
+if [ -n "$EXISTING_IDS" ]; then
+	MATCH_COUNT="$(wc -l <<<"$EXISTING_IDS" | tr -d '[:space:]')"
+fi
+if [ "$MATCH_COUNT" -gt 1 ]; then
+	echo "apply-branch-protection: found $MATCH_COUNT rulesets named '$RULESET_NAME' (ids: $(tr '\n' ' ' <<<"$EXISTING_IDS"))." >&2
+	echo "apply-branch-protection: delete the duplicates (gh api --method DELETE repos/$SLUG/rulesets/<id>) and re-run." >&2
+	exit 1
+fi
+EXISTING_ID="$EXISTING_IDS"
 
 if [ -n "$EXISTING_ID" ]; then
 	echo "apply-branch-protection: updating ruleset '$RULESET_NAME' (#$EXISTING_ID) on $SLUG"
@@ -74,5 +88,5 @@ else
 fi
 
 echo "apply-branch-protection: done. Active ruleset:"
-gh api "repos/$SLUG/rulesets" \
+gh api --paginate "repos/$SLUG/rulesets" \
 	--jq ".[] | select(.name==\"$RULESET_NAME\") | {name, enforcement, target}"
