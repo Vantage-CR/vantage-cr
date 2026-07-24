@@ -51,3 +51,14 @@ export type {
 	ProviderRegistryInput,
 } from './provider-registry';
 export { createProviderRegistry } from './provider-registry';
+export type {
+	ChatMessage,
+	ChatRole,
+	ChatTransport,
+	RecapRejection,
+	SetupChat,
+	SetupChatInput,
+	SetupChatPhase,
+	TransportRejection,
+} from './setup-chat';
+export { createSetupChat } from './setup-chat';
