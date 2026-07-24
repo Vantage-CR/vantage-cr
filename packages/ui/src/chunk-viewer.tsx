@@ -18,14 +18,23 @@ import type { WorkspaceStore } from './workspace-store';
 /** Supplies file content for a path; the host implements it over HostAdapter. */
 export type SourceProvider = (path: string) => Promise<string>;
 
+/** Imperative view queries the peek layer needs; provided via `handleRef`. */
+export type ChunkViewerHandle = {
+	/** The identifier under the cursor, for gd/gu symbol resolution. */
+	symbolAtCursor(): string | undefined;
+};
+
 export type ChunkViewerProps = {
 	store: WorkspaceStore;
 	loadSource: SourceProvider;
+	/** Receives the cursor handle while mounted (undefined after unmount). */
+	handleRef?: { current: ChunkViewerHandle | undefined };
 };
 
 export function ChunkViewer({
 	store,
 	loadSource,
+	handleRef,
 }: ChunkViewerProps): ReactElement {
 	const chunk = useStore(store, selectFocusedChunk);
 	const containerRef = useRef<HTMLDivElement | null>(null);
@@ -42,11 +51,15 @@ export function ChunkViewer({
 			parent: container,
 		});
 		viewRef.current = view;
+		if (handleRef !== undefined) {
+			handleRef.current = { symbolAtCursor: () => symbolAtCursor(view) };
+		}
 		return () => {
+			if (handleRef !== undefined) handleRef.current = undefined;
 			viewRef.current = undefined;
 			view.destroy();
 		};
-	}, []);
+	}, [handleRef]);
 
 	// A new file swaps the document; a coverage-only change (any CR event
 	// produces a fresh chunk snapshot) just re-dispatches decorations — the
@@ -98,6 +111,13 @@ export function ChunkViewer({
 			/>
 		</section>
 	);
+}
+
+function symbolAtCursor(view: EditorView): string | undefined {
+	const word = view.state.wordAt(view.state.selection.main.head);
+	if (word === null) return undefined;
+	const name = view.state.sliceDoc(word.from, word.to);
+	return name === '' ? undefined : name;
 }
 
 function emptyState(): EditorState {
