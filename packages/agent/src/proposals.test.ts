@@ -98,6 +98,44 @@ describe('parseProposal — the trust boundary', () => {
 		}
 	});
 
+	it('whitespace-only strings reject everywhere — schema-valid output can never throw at the gate', () => {
+		const blankCases = [
+			{
+				schema: omitRecommendationsProposalSchema,
+				payload: { recommendations: [{ itemId: 'i1', reason: ' ' }] },
+			},
+			{
+				schema: omitRecommendationsProposalSchema,
+				payload: { recommendations: [{ itemId: '\t\n', reason: 'r' }] },
+			},
+			{
+				schema: planProposalSchema,
+				payload: {
+					rationale: '  ',
+					items: [{ title: 't', regionIndexes: [0] }],
+				},
+			},
+			{
+				schema: planProposalSchema,
+				payload: {
+					rationale: 'r',
+					items: [{ title: ' ', regionIndexes: [0] }],
+				},
+			},
+			{
+				schema: chunkSummaryProposalSchema,
+				payload: { itemId: 'i1', summary: 's', advisories: [{ text: ' ' }] },
+			},
+		];
+		for (const { schema, payload } of blankCases) {
+			const parsed = parseProposal(JSON.stringify(payload), schema);
+			expect(parsed).toMatchObject({
+				ok: false,
+				error: { code: 'invalid-shape' },
+			});
+		}
+	});
+
 	it('shape rejections carry the offending path for diagnostics', () => {
 		const parsed = parseProposal(
 			JSON.stringify({ ...VALID_PLAN, verdict: 'ship it' }),

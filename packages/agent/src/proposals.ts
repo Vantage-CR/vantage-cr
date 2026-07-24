@@ -5,26 +5,40 @@ import { z } from 'zod';
 /**
  * The trust boundary for model output (ADR 0001/0006): every proposal enters
  * the system through `parseProposal`, which is lenient about markdown fences
- * and strict about everything else. Schemas are STRICT — unknown keys reject —
- * so verdict-smuggling (`verdict`, `decision`, `approved`, anything) fails
- * structurally at any nesting level. No schema carries a verdict field, and a
- * clustering proposal references changed regions by index, so the model can
- * neither invent nor drop lines.
+ * and strict about everything else. Schemas are STRICT — a named unknown key
+ * rejects at any nesting level — so verdict-smuggling (`verdict`, `decision`,
+ * `approved`, anything) fails structurally. (Prototype-flavored keys like
+ * `__proto__` are STRIPPED rather than rejected by Zod; parsed data exposes
+ * only the validated named fields, so nothing downstream can read them.) No
+ * schema carries a verdict field; every string must be non-blank after
+ * trimming (matching the gate's contract, so schema-valid output can never
+ * throw there); and a clustering proposal references changed regions by
+ * index, so the model can neither invent nor drop lines.
  */
 
 // ---------------------------------------------------------------------------
 // schemas
 // ---------------------------------------------------------------------------
 
-const rationaleField = z.string().min(1);
+/**
+ * Non-blank after trimming — mirrors protocol's nonBlankString. Plain min(1)
+ * would let a whitespace-only string through and crash the gate's blank-guard
+ * downstream; trimming here keeps "schema-valid never throws" true.
+ */
+const nonBlankString = z
+	.string()
+	.min(1)
+	.refine((value) => value.trim() !== '', {
+		message: 'must not be blank',
+	});
 
 /** Clusters the provided changed regions (by index) into plan items. */
 export const planProposalSchema = z.strictObject({
-	rationale: rationaleField,
+	rationale: nonBlankString,
 	items: z
 		.array(
 			z.strictObject({
-				title: z.string().min(1),
+				title: nonBlankString,
 				/**
 				 * Indexes into the changed-region list the prompt presented.
 				 * `planFromProposal` requires a partition: every region exactly
@@ -40,8 +54,8 @@ export type PlanProposal = z.infer<typeof planProposalSchema>;
 
 /** A walk order over the existing plan items (gate: reorder). */
 export const orderingProposalSchema = z.strictObject({
-	rationale: rationaleField,
-	orderedItemIds: z.array(z.string().min(1)).min(1),
+	rationale: nonBlankString,
+	orderedItemIds: z.array(nonBlankString).min(1),
 });
 
 export type OrderingProposal = z.infer<typeof orderingProposalSchema>;
@@ -51,8 +65,8 @@ export const omitRecommendationsProposalSchema = z.strictObject({
 	recommendations: z
 		.array(
 			z.strictObject({
-				itemId: z.string().min(1),
-				reason: z.string().min(1),
+				itemId: nonBlankString,
+				reason: nonBlankString,
 			}),
 		)
 		.min(1),
@@ -64,11 +78,11 @@ export type OmitRecommendationsProposal = z.infer<
 
 /** A chunk summary plus advisories — context for the reviewer, never a call. */
 export const chunkSummaryProposalSchema = z.strictObject({
-	itemId: z.string().min(1),
-	summary: z.string().min(1),
+	itemId: nonBlankString,
+	summary: nonBlankString,
 	advisories: z.array(
 		z.strictObject({
-			text: z.string().min(1),
+			text: nonBlankString,
 		}),
 	),
 });
@@ -88,7 +102,7 @@ export type ProposalRejection = {
  * Parses raw model text into a validated proposal. Accepts an optional
  * ```/```json fence around the payload; everything else must be exactly one
  * JSON object matching `schema`. Malformed text and shape violations (missing
- * fields, wrong types, ANY unknown key) come back as rejections — expected
+ * fields, wrong types, named unknown keys) come back as rejections — expected
  * outcomes of calling a model, never throws.
  */
 export function parseProposal<Schema extends z.ZodType>(

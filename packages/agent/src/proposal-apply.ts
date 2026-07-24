@@ -90,9 +90,10 @@ export function applyOrderingProposal(
 }
 
 /**
- * Routes advisory omit tags through the gate, one per recommendation. The
- * first rejection stops and reports; previously applied tags remain (they are
- * advisory and individually valid).
+ * Routes advisory omit tags through the gate, one per recommendation.
+ * All-or-nothing from the caller's view: the first rejection returns the
+ * error and the partially tagged plan is discarded — the caller still holds
+ * the untagged original.
  */
 export function applyOmitRecommendations(
 	plan: PlanFile,
