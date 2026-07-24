@@ -59,5 +59,6 @@ export type {
 	SetupChat,
 	SetupChatInput,
 	SetupChatPhase,
+	TransportRejection,
 } from './setup-chat';
 export { createSetupChat } from './setup-chat';

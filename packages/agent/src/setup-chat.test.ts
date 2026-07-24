@@ -47,7 +47,8 @@ describe('setup chat — gathering and recap', () => {
 		const chat = createSetupChat({ changedRegions: REGIONS, transport });
 
 		const reply = await chat.send('Group by feature, tests last.');
-		expect(reply.role).toBe('assistant');
+		expect(reply.ok).toBe(true);
+		if (reply.ok) expect(reply.value.role).toBe('assistant');
 		expect(chat.phase()).toBe('gathering');
 
 		const recap = await chat.requestRecap();
@@ -150,5 +151,63 @@ describe('setup chat — permanent close (ADR 0006)', () => {
 		await chat.requestRecap();
 		await expect(chat.send('hi')).rejects.toThrow("while in 'recap'");
 		await expect(chat.requestRecap()).rejects.toThrow("while in 'recap'");
+	});
+});
+
+describe('setup chat — single flight and transport failures', () => {
+	function deferredTransport(): {
+		transport: ChatTransport;
+		resolve: (text: string) => void;
+	} {
+		let resolveNow: ((text: string) => void) | undefined;
+		return {
+			transport: () =>
+				new Promise((resolve) => {
+					resolveNow = resolve;
+				}),
+			resolve: (text) => {
+				if (resolveNow === undefined) throw new Error('nothing pending');
+				resolveNow(text);
+			},
+		};
+	}
+
+	it("the reviewer's reopen race is unconstructible: no second call while one is in flight", async () => {
+		const { transport, resolve } = deferredTransport();
+		const chat = createSetupChat({ changedRegions: REGIONS, transport });
+
+		const pendingRecap = chat.requestRecap();
+		// Step 2 of the race — a concurrent request — throws instead of racing.
+		await expect(chat.requestRecap()).rejects.toThrow('already in flight');
+		await expect(chat.send('hi')).rejects.toThrow('already in flight');
+
+		resolve(VALID_PROPOSAL);
+		const recap = await pendingRecap;
+		expect(recap.ok).toBe(true);
+		chat.confirm();
+		expect(chat.phase()).toBe('closed');
+		expect(() => chat.confirm()).toThrow('closed permanently');
+	});
+
+	it('a failing transport is a Result and leaves no dangling user turn', async () => {
+		const chat = createSetupChat({
+			changedRegions: REGIONS,
+			transport: async () => {
+				throw new Error('socket hang up');
+			},
+		});
+		const sent = await chat.send('hello?');
+		expect(sent).toMatchObject({
+			ok: false,
+			error: { code: 'transport-failed' },
+		});
+		expect(chat.messages()).toEqual([]);
+
+		const recap = await chat.requestRecap();
+		expect(recap).toMatchObject({
+			ok: false,
+			error: { code: 'transport-failed' },
+		});
+		expect(chat.phase()).toBe('gathering');
 	});
 });

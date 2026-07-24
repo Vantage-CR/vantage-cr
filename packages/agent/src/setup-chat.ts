@@ -1,5 +1,5 @@
 import type { ChangedRegion, PlanFile, Result } from '@vantage-cr/protocol';
-import { ok } from '@vantage-cr/protocol';
+import { err, ok } from '@vantage-cr/protocol';
 import type { PlanAssemblyRejection } from './proposal-apply';
 import { planFromProposal } from './proposal-apply';
 import { planProposalPrompt } from './proposal-prompts';
@@ -17,9 +17,14 @@ import { parseProposal, planProposalSchema } from './proposals';
  * - Permanent close: confirm() has no inverse. Every method throws once
  *   closed — a surface must not even offer them — and thereafter the single
  *   plan-mutation route is the agent-mediated gate path.
+ * - Single-flight: one transport call at a time. Combined with the sync
+ *   phase guards this makes the reopen-after-close race unconstructible: no
+ *   phase transition can happen while a transport call is pending, so a late
+ *   continuation can never resurrect a closed or revised session.
  *
  * Model calls go through an injected transport, so the machine tests with
- * scripted fakes and never touches a provider itself.
+ * scripted fakes and never touches a provider itself. Transport failures
+ * (network, provider) are expected outcomes and come back as Results.
  */
 
 export type ChatRole = 'user' | 'assistant';
@@ -37,7 +42,16 @@ export type ChatTransport = (
 
 export type SetupChatPhase = 'gathering' | 'recap' | 'closed';
 
-export type RecapRejection = ProposalRejection | PlanAssemblyRejection;
+/** The transport itself failed (network, provider outage, rate limit). */
+export type TransportRejection = {
+	code: 'transport-failed';
+	message: string;
+};
+
+export type RecapRejection =
+	| ProposalRejection
+	| PlanAssemblyRejection
+	| TransportRejection;
 
 export type SetupChat = {
 	/** Current phase; drives which calls the surface may offer. */
@@ -46,14 +60,15 @@ export type SetupChat = {
 	messages(): readonly ChatMessage[];
 	/**
 	 * One conversational turn while gathering. The reply is advisory
-	 * planning talk; nothing here can touch a plan.
+	 * planning talk; nothing here can touch a plan. On transport failure the
+	 * message log is left untouched — no dangling user turns.
 	 */
-	send(userText: string): Promise<ChatMessage>;
+	send(userText: string): Promise<Result<ChatMessage, TransportRejection>>;
 	/**
 	 * Asks the model to distill the conversation into a plan proposal. A
 	 * valid proposal assembles the draft plan and moves to recap; every model
-	 * failure (bad JSON, bad shape, bad region partition) is an expected
-	 * outcome — the session stays in gathering for another round.
+	 * or transport failure is an expected outcome — the session stays in
+	 * gathering for another round.
 	 */
 	requestRecap(): Promise<Result<PlanFile, RecapRejection>>;
 	/** The draft plan awaiting confirmation (recap phase only). */
@@ -79,6 +94,7 @@ export function createSetupChat(input: SetupChatInput): SetupChat {
 	}
 
 	let phase: SetupChatPhase = 'gathering';
+	let isTransportPending = false;
 	const messages: ChatMessage[] = [];
 	let draft: PlanFile | undefined;
 
@@ -91,28 +107,78 @@ export function createSetupChat(input: SetupChatInput): SetupChat {
 		}
 	}
 
+	/** Single-flight gate: a surface awaiting one call must not issue more. */
+	function requireIdle(action: string): void {
+		if (isTransportPending) {
+			throw new Error(
+				`a setup-chat call is already in flight; cannot ${action}`,
+			);
+		}
+	}
+
+	/**
+	 * Unreachable by construction (single-flight + sync phase guards mean no
+	 * transition can happen under a pending transport call); asserted so any
+	 * future transition added carelessly fails loudly instead of reopening a
+	 * closed session.
+	 */
+	function assertStillGathering(): void {
+		if (phase !== 'gathering') {
+			throw new Error('phase changed during an in-flight transport call');
+		}
+	}
+
+	/** The only await in the machine: transport failures become Results. */
+	async function callTransport(
+		system: string,
+		turns: readonly ChatMessage[],
+	): Promise<Result<string, TransportRejection>> {
+		isTransportPending = true;
+		try {
+			return ok(await transport(system, turns));
+		} catch (error) {
+			return err<TransportRejection>({
+				code: 'transport-failed',
+				message: error instanceof Error ? error.message : String(error),
+			});
+		} finally {
+			isTransportPending = false;
+		}
+	}
+
 	return {
 		phase: () => phase,
 		messages: () => [...messages],
 		async send(userText) {
 			requirePhase('gathering', 'send');
+			requireIdle('send');
 			if (userText.trim() === '') throw new Error('a message is required');
-			messages.push({ role: 'user', text: userText });
-			const replyText = await transport(SETUP_SYSTEM_PROMPT, [...messages]);
-			const reply: ChatMessage = { role: 'assistant', text: replyText };
-			messages.push(reply);
-			return reply;
+			const userTurn: ChatMessage = { role: 'user', text: userText };
+			const replyText = await callTransport(SETUP_SYSTEM_PROMPT, [
+				...messages,
+				userTurn,
+			]);
+			if (!replyText.ok) return replyText;
+			assertStillGathering();
+			const reply: ChatMessage = { role: 'assistant', text: replyText.value };
+			// Committed as a pair only on success: a failed transport leaves no
+			// dangling user turn.
+			messages.push(userTurn, reply);
+			return ok(reply);
 		},
 		async requestRecap() {
 			requirePhase('gathering', 'request a recap');
+			requireIdle('request a recap');
 			const prompt = planProposalPrompt({
 				changedRegions,
 				instructions: distillInstructions(messages),
 			});
-			const responseText = await transport(prompt.system, [
+			const responseText = await callTransport(prompt.system, [
 				{ role: 'user', text: prompt.user },
 			]);
-			const proposal = parseProposal(responseText, planProposalSchema);
+			if (!responseText.ok) return responseText;
+			assertStillGathering();
+			const proposal = parseProposal(responseText.value, planProposalSchema);
 			if (!proposal.ok) return proposal;
 			const plan = planFromProposal({
 				changedRegions,
