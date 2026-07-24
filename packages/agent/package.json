@@ -15,6 +15,7 @@
 		"@ai-sdk/anthropic": "^4.0.18",
 		"@ai-sdk/google": "^4.0.22",
 		"@ai-sdk/openai-compatible": "^3.0.14",
+		"@vantage-cr/core": "workspace:*",
 		"@vantage-cr/protocol": "workspace:*",
 		"ai": "^7.0.35",
 		"zod": "^4.4.3"

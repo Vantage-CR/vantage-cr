@@ -1,4 +1,9 @@
-import type { PlanFile, PlanItem, Result } from '@vantage-cr/protocol';
+import type {
+	ChangedRegion,
+	PlanFile,
+	PlanItem,
+	Result,
+} from '@vantage-cr/protocol';
 import { err, ok } from '@vantage-cr/protocol';
 import { coveredLineSets, coversAtLeast } from './coverage';
 
@@ -26,7 +31,33 @@ export type PlanMutation =
 			kind: 'reorder';
 			/** Must be a permutation of the current item ids. */
 			orderedItemIds: readonly string[];
+	  }
+	| {
+			kind: 'add-item';
+			/**
+			 * An explicitly promoted piece (peek → "Review this", ADR 0008). The
+			 * item always enters as 'pending' — a promotion commits to reviewing
+			 * it, it never pre-decides it.
+			 */
+			item: AddedItem;
+	  }
+	| {
+			kind: 'recommend-omit';
+			itemId: string;
+			/**
+			 * The agent's advisory reason. Attaching a tag decides NOTHING: the
+			 * item's state, coverage, and ledger are untouched — only the human
+			 * exclude action (which requires this tag) consumes it.
+			 */
+			reason: string;
 	  };
+
+export type AddedItem = {
+	id: string;
+	title: string;
+	/** Matches PlanItem's (Zod-inferred, mutable) region array type. */
+	regions: PlanItem['regions'];
+};
 
 export type MutationRejection = {
 	code:
@@ -35,6 +66,7 @@ export type MutationRejection = {
 		| 'already-terminal'
 		| 'invalid-merge'
 		| 'invalid-order'
+		| 'invalid-item'
 		| 'coverage-would-shrink';
 	message: string;
 };
@@ -71,6 +103,10 @@ function mutate(
 			return mergeItems(plan, mutation.itemIds, mutation.title);
 		case 'reorder':
 			return reorder(plan, mutation.orderedItemIds);
+		case 'add-item':
+			return addItem(plan, mutation.item);
+		case 'recommend-omit':
+			return recommendOmit(plan, mutation.itemId, mutation.reason);
 	}
 }
 
@@ -162,6 +198,93 @@ function mergeItems(
 	const items = plan.items
 		.filter((candidate) => !dropped.has(candidate.id))
 		.map((candidate) => (candidate.id === first.id ? merged : candidate));
+	return ok({ ...plan, items });
+}
+
+function addItem(
+	plan: PlanFile,
+	item: AddedItem,
+): Result<PlanFile, MutationRejection> {
+	if (item.id.trim() === '') throw new Error('item id is required');
+	if (item.title.trim() === '') throw new Error('item title is required');
+
+	if (plan.items.some((candidate) => candidate.id === item.id)) {
+		return err<MutationRejection>({
+			code: 'invalid-item',
+			message: `plan already has an item '${item.id}'`,
+		});
+	}
+	if (!hasValidRegions(item.regions)) {
+		return err<MutationRejection>({
+			code: 'invalid-item',
+			message:
+				'an added item needs at least one region with valid 1-based ranges',
+		});
+	}
+
+	const added: PlanItem = {
+		id: item.id,
+		title: item.title,
+		regions: item.regions,
+		state: 'pending',
+	};
+	// Appending can only grow coverage, so the invariant check downstream is
+	// trivially satisfied — kept anyway as the single uniform gate.
+	return ok({ ...plan, items: [...plan.items, added] });
+}
+
+function hasValidRegions(regions: readonly ChangedRegion[]): boolean {
+	return (
+		regions.length > 0 &&
+		regions.every(
+			(region) =>
+				region.path.trim() !== '' &&
+				region.ranges.length > 0 &&
+				region.ranges.every(
+					(range) =>
+						Number.isInteger(range.start) &&
+						Number.isInteger(range.end) &&
+						range.start >= 1 &&
+						range.end >= range.start,
+				),
+		)
+	);
+}
+
+/**
+ * Attaches (or refreshes) an advisory omit-recommendation. Re-tagging an
+ * already-tagged item overwrites the reason — the tag is advisory metadata,
+ * not history; the audit trail lives in CR events, not here.
+ */
+function recommendOmit(
+	plan: PlanFile,
+	itemId: string,
+	reason: string,
+): Result<PlanFile, MutationRejection> {
+	// Proposals are Zod-validated before the gate, so a blank reason here is
+	// a bypassed-boundary caller bug, not model misbehavior.
+	if (reason.trim() === '') {
+		throw new Error('an omit-recommendation reason is required');
+	}
+
+	const item = plan.items.find((candidate) => candidate.id === itemId);
+	if (item === undefined) {
+		return err<MutationRejection>({
+			code: 'unknown-item',
+			message: `no plan item '${itemId}'`,
+		});
+	}
+	if (item.state !== 'pending' && item.state !== 'in-review') {
+		return err<MutationRejection>({
+			code: 'already-terminal',
+			message: `item '${itemId}' is already ${item.state}`,
+		});
+	}
+
+	const items = plan.items.map((candidate): PlanItem => {
+		if (candidate.id !== itemId) return candidate;
+		return { ...candidate, omitRecommendation: { reason } };
+	});
 	return ok({ ...plan, items });
 }
 
