@@ -250,6 +250,93 @@ describe('applyPlanMutation — add-item', () => {
 	});
 });
 
+describe('applyPlanMutation — recommend-omit', () => {
+	it('attaches the advisory tag without touching state or coverage', () => {
+		const plan = planWith([item({ id: 'i1' }), item({ id: 'i2' })]);
+		const result = applyPlanMutation(plan, {
+			kind: 'recommend-omit',
+			itemId: 'i1',
+			reason: 'generated lockfile',
+		});
+		expect(result.ok).toBe(true);
+		if (result.ok) {
+			expect(result.value.items[0]).toMatchObject({
+				state: 'pending',
+				omitRecommendation: { reason: 'generated lockfile' },
+			});
+			expect(result.value.items[1]?.omitRecommendation).toBeUndefined();
+			expect(
+				coversAtLeast(coveredLineSets(result.value), coveredLineSets(plan)),
+			).toBe(true);
+		}
+	});
+
+	it('re-tagging overwrites the advisory reason', () => {
+		const plan = planWith([
+			item({ id: 'i1', omitRecommendation: { reason: 'old' } }),
+		]);
+		const result = applyPlanMutation(plan, {
+			kind: 'recommend-omit',
+			itemId: 'i1',
+			reason: 'newer take',
+		});
+		expect(result.ok).toBe(true);
+		if (result.ok) {
+			expect(result.value.items[0]?.omitRecommendation?.reason).toBe(
+				'newer take',
+			);
+		}
+	});
+
+	it('rejects unknown and terminal items', () => {
+		const plan = planWith([item({ id: 'i1', state: 'approved' })]);
+		const ghost = applyPlanMutation(plan, {
+			kind: 'recommend-omit',
+			itemId: 'ghost',
+			reason: 'r',
+		});
+		expect(ghost.ok).toBe(false);
+		if (!ghost.ok) expect(ghost.error.code).toBe('unknown-item');
+
+		const terminal = applyPlanMutation(plan, {
+			kind: 'recommend-omit',
+			itemId: 'i1',
+			reason: 'r',
+		});
+		expect(terminal.ok).toBe(false);
+		if (!terminal.ok) expect(terminal.error.code).toBe('already-terminal');
+	});
+
+	it('throws on a blank reason — the Zod boundary was bypassed', () => {
+		const plan = planWith([item({ id: 'i1' })]);
+		expect(() =>
+			applyPlanMutation(plan, {
+				kind: 'recommend-omit',
+				itemId: 'i1',
+				reason: ' ',
+			}),
+		).toThrow('reason is required');
+	});
+
+	it('a tagged item becomes excludable through the existing human path', () => {
+		const plan = planWith([item({ id: 'i1' })]);
+		const tagged = applyPlanMutation(plan, {
+			kind: 'recommend-omit',
+			itemId: 'i1',
+			reason: 'vendored code',
+		});
+		expect(tagged.ok).toBe(true);
+		if (!tagged.ok) return;
+		const excluded = applyPlanMutation(tagged.value, {
+			kind: 'exclude-item',
+			itemId: 'i1',
+			reason: 'agreed: vendored',
+		});
+		expect(excluded.ok).toBe(true);
+		if (excluded.ok) expect(excluded.value.items[0]?.state).toBe('excluded');
+	});
+});
+
 describe('applyPlanMutation — coverage safety property', () => {
 	const itemArb: fc.Arbitrary<PlanItem> = fc
 		.record({
@@ -306,6 +393,13 @@ describe('applyPlanMutation — coverage safety property', () => {
 			(ns): PlanMutation => ({
 				kind: 'reorder',
 				orderedItemIds: ns.map((n) => `i${n}`),
+			}),
+		),
+		fc.record({ n: fc.integer({ min: 0, max: 9 }) }).map(
+			({ n }): PlanMutation => ({
+				kind: 'recommend-omit',
+				itemId: `i${n}`,
+				reason: 'candidate for omission',
 			}),
 		),
 		fc

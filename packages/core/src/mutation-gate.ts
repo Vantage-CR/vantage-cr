@@ -40,6 +40,16 @@ export type PlanMutation =
 			 * it, it never pre-decides it.
 			 */
 			item: AddedItem;
+	  }
+	| {
+			kind: 'recommend-omit';
+			itemId: string;
+			/**
+			 * The agent's advisory reason. Attaching a tag decides NOTHING: the
+			 * item's state, coverage, and ledger are untouched — only the human
+			 * exclude action (which requires this tag) consumes it.
+			 */
+			reason: string;
 	  };
 
 export type AddedItem = {
@@ -95,6 +105,8 @@ function mutate(
 			return reorder(plan, mutation.orderedItemIds);
 		case 'add-item':
 			return addItem(plan, mutation.item);
+		case 'recommend-omit':
+			return recommendOmit(plan, mutation.itemId, mutation.reason);
 	}
 }
 
@@ -237,6 +249,43 @@ function hasValidRegions(regions: readonly ChangedRegion[]): boolean {
 				),
 		)
 	);
+}
+
+/**
+ * Attaches (or refreshes) an advisory omit-recommendation. Re-tagging an
+ * already-tagged item overwrites the reason — the tag is advisory metadata,
+ * not history; the audit trail lives in CR events, not here.
+ */
+function recommendOmit(
+	plan: PlanFile,
+	itemId: string,
+	reason: string,
+): Result<PlanFile, MutationRejection> {
+	// Proposals are Zod-validated before the gate, so a blank reason here is
+	// a bypassed-boundary caller bug, not model misbehavior.
+	if (reason.trim() === '') {
+		throw new Error('an omit-recommendation reason is required');
+	}
+
+	const item = plan.items.find((candidate) => candidate.id === itemId);
+	if (item === undefined) {
+		return err<MutationRejection>({
+			code: 'unknown-item',
+			message: `no plan item '${itemId}'`,
+		});
+	}
+	if (item.state !== 'pending' && item.state !== 'in-review') {
+		return err<MutationRejection>({
+			code: 'already-terminal',
+			message: `item '${itemId}' is already ${item.state}`,
+		});
+	}
+
+	const items = plan.items.map((candidate): PlanItem => {
+		if (candidate.id !== itemId) return candidate;
+		return { ...candidate, omitRecommendation: { reason } };
+	});
+	return ok({ ...plan, items });
 }
 
 function reorder(

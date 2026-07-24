@@ -94,6 +94,9 @@ importers:
       '@ai-sdk/openai-compatible':
         specifier: ^3.0.14
         version: 3.0.14(zod@4.4.3)
+      '@vantage-cr/core':
+        specifier: workspace:*
+        version: link:../core
       '@vantage-cr/protocol':
         specifier: workspace:*
         version: link:../protocol
